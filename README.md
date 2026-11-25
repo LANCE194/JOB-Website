@@ -59,6 +59,10 @@ Outputs a static site into `dist/`.
 
 This is a static site once built, so any static host works:
 
+- **Render** (config included in `render.yaml`): in the Render dashboard choose
+  **New + → Blueprint**, pick this repo, and click **Apply**. It creates a free static site
+  (`npm ci && npm run build`, publishing `dist/`, Node 22) with long-term caching for
+  `/assets/*`. Every push to `main` redeploys automatically.
 - **Vercel**: import the repo at vercel.com/new — it auto-detects Vite, no config needed.
 - **Netlify**: `npm run build`, then drag the `dist/` folder into app.netlify.com/drop, or
   connect the repo with build command `npm run build` and publish directory `dist`.
