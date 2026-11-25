@@ -18,6 +18,25 @@ personalize before publishing:
 - `src/components/About.jsx` — your bio copy
 
 Your photo lives at `src/assets/profile.jpg` — replace that file (keep the same name) to swap it.
+Your résumé lives at `src/assets/resume.pdf` — same deal, replace it and keep the name.
+
+## Fun extras
+
+- **Dragons** (`src/components/DragonCursor.jsx`): three canvas dragons; one follows the cursor.
+  The control panel (bottom-right on desktop, bottom-left on phones) can be dragged, minimized,
+  or hidden, and remembers its settings in `localStorage`.
+- **Critters** (`src/components/Critters.jsx`, `src/data/`): mythical animals that wander the
+  screen, picked from the paw-print button in the nav.
+
+Both switch off automatically for visitors who have "reduce motion" turned on.
+
+## Project layout
+
+- `src/components/` — one file per section / widget
+- `src/hooks/` — `useReveal` (scroll-in animations), `useCountUp`, `useModal` (shared
+  Escape / scroll-lock / focus handling for every pop-up)
+- `src/data/` — critter definitions and their drawing "rigs"
+- `src/assets/` — images and the résumé (only files that are imported get bundled)
 
 ## Run it locally
 

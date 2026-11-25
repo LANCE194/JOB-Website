@@ -44,15 +44,20 @@ export default function App() {
 
   useEffect(() => {
     const sections = SECTION_IDS.map((id) => document.getElementById(id)).filter(Boolean)
+    const inBand = new Set()
 
+    // A section is "active" while it crosses a thin band 40–50% down the viewport.
+    // threshold 0 fires on enter/exit: ratio thresholds like 0.1 are measured against
+    // the section's own height, which tall sections never reach inside a thin band.
     observerRef.current = new IntersectionObserver(
       (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
-        if (visible) setActive(visible.target.id)
+        entries.forEach((entry) =>
+          entry.isIntersecting ? inBand.add(entry.target.id) : inBand.delete(entry.target.id),
+        )
+        const id = SECTION_IDS.find((sid) => inBand.has(sid))
+        if (id) setActive(id)
       },
-      { rootMargin: '-40% 0px -50% 0px', threshold: [0.1, 0.25, 0.5, 0.75] },
+      { rootMargin: '-40% 0px -50% 0px', threshold: 0 },
     )
 
     sections.forEach((section) => observerRef.current.observe(section))

@@ -43,10 +43,10 @@ function Track({ ariaHidden = false }) {
 export default function TechMarquee() {
   return (
     <div className="group/marquee relative overflow-hidden border-y border-line py-5">
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-ink to-transparent" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-ink to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 sm:w-16 bg-gradient-to-r from-ink to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 sm:w-16 bg-gradient-to-l from-ink to-transparent" />
       {/* pauses the slide while a viewer is scanning the strip for a specific tool */}
-      <div className="flex w-max animate-marquee [animation-play-state:running] group-hover/marquee:[animation-play-state:paused]">
+      <div className="flex w-max animate-marquee motion-reduce:animate-none [animation-play-state:running] group-hover/marquee:[animation-play-state:paused]">
         <Track />
         <Track ariaHidden />
       </div>

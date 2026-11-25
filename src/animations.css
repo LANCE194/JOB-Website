@@ -23,12 +23,17 @@
   animation: fx-sheen 3.4s ease-in-out infinite;
 }
 
+/* "heartbeat" glow for primary CTAs: two quick pulses, then a rest.
+   Catches the eye without throbbing nonstop; pauses while hovered. */
 @keyframes fx-glow {
-  0%   { box-shadow: 0 0 0 0 rgba(61, 255, 138, 0.5); }
-  70%  { box-shadow: 0 0 0 14px rgba(61, 255, 138, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(61, 255, 138, 0); }
+  0%   { box-shadow: 0 0 0 0 rgba(61, 255, 138, 0.55); }
+  14%  { box-shadow: 0 0 0 12px rgba(61, 255, 138, 0); }
+  15%  { box-shadow: 0 0 0 0 rgba(61, 255, 138, 0.45); }
+  30%  { box-shadow: 0 0 0 16px rgba(61, 255, 138, 0); }
+  100% { box-shadow: 0 0 0 16px rgba(61, 255, 138, 0); }
 }
-.fx-glow { animation: fx-glow 2.4s ease-out infinite; }
+.fx-glow { animation: fx-glow 3.6s ease-out infinite; }
+.fx-glow:hover, .group:hover > .fx-glow { animation-play-state: paused; }
 
 @keyframes fx-float {
   0%, 100% { transform: translateY(0); }
@@ -44,15 +49,61 @@
   93% { transform: rotate(-8deg); }
   96% { transform: rotate(4deg); }
 }
-.fx-wiggle { animation: fx-wiggle 5s ease-in-out infinite; }
+.fx-wiggle { animation: fx-wiggle 7s ease-in-out infinite; }
 
 /* "scroll" hint only where there's room for it */
 .fx-scroll-hint { display: none; }
 @media (min-width: 768px) and (min-height: 760px) { .fx-scroll-hint { display: flex; } }
 
+/* ---- attention layer: CTAs and the things that pull a client in ---- */
+
+/* magnetic buttons (see components/Magnetic.jsx): smooth follow + springy release */
+.fx-magnetic { transition: translate 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+
+/* hand-drawn underline under the hero's key phrase */
+.fx-scribble path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: fx-draw 0.9s 1.2s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+@keyframes fx-draw { to { stroke-dashoffset: 0; } }
+
+/* a light that keeps travelling around a card's border (contact card) */
+@property --fx-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.fx-border-spin { isolation: isolate; }
+.fx-border-spin::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(from var(--fx-angle), transparent 0 62%, rgba(61, 255, 138, 0.15) 75%, rgba(61, 255, 138, 0.95) 88%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: fx-spin 6s linear infinite;
+}
+@keyframes fx-spin { to { --fx-angle: 360deg; } }
+
+/* floating CTA: springy entrance, and the one-time teaser bubble */
+.fx-spring { transition: opacity 0.4s ease, transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes fx-bubble-in {
+  0%   { opacity: 0; transform: translateY(var(--fx-from, 8px)) scale(0.85); }
+  60%  { opacity: 1; transform: translateY(0) scale(1.04); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fx-bubble { transform-origin: var(--fx-origin, bottom right); animation: fx-bubble-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+
+/* slow zoom on the active project screenshot ("Ken Burns") */
+.fx-kenburns { transition: opacity 0.9s ease, transform 3.2s ease-out; }
+
 @media (prefers-reduced-motion: reduce) {
-  .fx-sheen, .fx-glow, .fx-float, .fx-wiggle { animation: none !important; }
+  .fx-sheen, .fx-glow, .fx-float, .fx-wiggle, .fx-border-spin::before { animation: none !important; }
   .group:hover .fx-shine { animation: none !important; }
+  .fx-scribble path { animation: none !important; stroke-dashoffset: 0; }
+  .fx-magnetic, .fx-kenburns, .fx-spring { transition: none !important; }
 }
 
 /* wing flap for the mythical critters (see data/critters.js) */

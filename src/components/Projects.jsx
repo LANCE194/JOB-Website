@@ -1,6 +1,18 @@
-import { useState, useEffect } from 'react'
-import { GithubLogo, HourglassMedium } from '@phosphor-icons/react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  GithubLogo,
+  HourglassMedium,
+  ArrowUpRight,
+  Eye,
+  X,
+  CaretLeft,
+  CaretRight,
+  ImageSquare,
+  Play,
+} from '@phosphor-icons/react'
 import useReveal from '../hooks/useReveal'
+import useModal from '../hooks/useModal'
 
 // EDIT: these screenshots live in src/assets/attendtrack/ — same pattern as
 // the profilePhoto import in Hero.jsx. Add/remove imports here, then
@@ -15,13 +27,18 @@ import attendtrack07 from '../assets/attendtrack/07-analytics.png'
 import attendtrack08 from '../assets/attendtrack/08-about.png'
 
 // EDIT: replace this list with your real projects — title, description, stack, and links.
+// Any project with an `images` array gets a slideshow thumbnail plus a "View" button
+// that opens the screenshots full-size. Projects without images show a placeholder
+// so every card keeps the same layout.
 const PROJECTS = [
   {
     title: 'Barangay Resident Information Management System',
     description:
       'A web platform that digitizes barangay-level resident records for Philippine local government units, replacing paper logs with searchable, structured data.',
     stack: ['Electron', 'JavaScript', 'SQLite'],
-    codeUrl: '#', // EDIT: GitHub repo URL
+    // EDIT: add `codeUrl: 'https://github.com/...'` to show a "View source" link
+    // (left out until the repo is public, so the card has no dead link).
+    // EDIT: add an `images: [...]` array here to show screenshots + the View button.
   },
   {
     title: 'AttendTrack — IVVHOA Desktop App',
@@ -42,7 +59,16 @@ const PROJECTS = [
       attendtrack07,
       attendtrack08,
     ],
-    codeUrl: 'https://github.com/LANCE194/IVVHOA-project.git',
+    codeUrl: 'https://github.com/LANCE194/IVVHOA-project',
+  },
+  {
+    title: 'PC Builder Game',
+    description:
+      'An interactive PC-building game where you assemble a computer piece by piece in 3D and 2D views, plug in the cables, and clear quest levels.',
+    stack: ['React', 'three.js', 'Node.js', 'SQLite'],
+    liveUrl: 'https://pc-builder-game.vercel.app/',
+    // EDIT: add a GitHub repo URL here to show a "View source" link too,
+    // and an `images: [...]` array to show screenshots + the View button.
   },
 ]
 
@@ -53,114 +79,320 @@ const COMING_SOON = [
   { title: 'Another one in the works', note: "I'm polishing this one before it goes public." },
 ]
 
-// Screenshot thumbnail with dot navigation to pick the slide, plus a
-// hover-triggered popup that shows the chosen slide enlarged.
-function ProjectThumbnail({ images, title, isHovered }) {
-  const [active, setActive] = useState(0)
+// Every card gets the same width: 1 per row on phones, 2 from ~900px, 3 on wide
+// screens. Rows are centered, so a short last row sits in the middle.
+const CARD_WIDTH =
+  'w-full min-w-0 min-[900px]:w-[calc((100%_-_1.55rem)/2)] xl:w-[calc((100%_-_3.1rem)/3)]'
+
+// Full-screen screenshot viewer. Rendered in a portal because the project cards
+// are transformed (tilt), which would otherwise trap a fixed-position modal.
+function ImageViewer({ images, title, startIndex, onClose }) {
+  const [index, setIndex] = useState(startIndex)
+  const touchX = useRef(null)
+  const dialogRef = useModal(true, onClose) // Escape, scroll lock, focus handling
+  const total = images.length
+
+  const prev = useCallback(() => setIndex((i) => (i - 1 + total) % total), [total])
+  const next = useCallback(() => setIndex((i) => (i + 1) % total), [total])
 
   useEffect(() => {
-    if (images.length <= 1) return
+    const onKey = (e) => {
+      if (e.key === 'ArrowLeft') prev()
+      else if (e.key === 'ArrowRight') next()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [prev, next])
+
+  const navBtn =
+    'absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-ink/80 text-cream backdrop-blur transition-colors duration-300 hover:border-accent hover:text-accent'
+
+  return createPortal(
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${title} screenshots`}
+      onClick={onClose}
+      onPointerMove={(e) => e.stopPropagation()}
+      className="fixed inset-0 z-[80] flex outline-none items-center justify-center bg-black/85 p-3 backdrop-blur-sm sm:p-6"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-full w-full max-w-5xl flex-col gap-3 animate-popIn"
+      >
+        <div className="flex items-center justify-between gap-4">
+          <p className="min-w-0 truncate text-sm font-medium text-cream">{title}</p>
+          <div className="flex shrink-0 items-center gap-3">
+            <span className="text-xs text-muted">
+              {index + 1} / {total}
+            </span>
+            <button
+              data-autofocus
+              type="button"
+              onClick={onClose}
+              aria-label="Close viewer"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-ink/80 text-cream transition-colors duration-300 hover:border-accent hover:text-accent"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        </div>
+
+        <div
+          className="relative"
+          onTouchStart={(e) => {
+            touchX.current = e.touches[0].clientX
+          }}
+          onTouchEnd={(e) => {
+            if (touchX.current == null) return
+            const dx = e.changedTouches[0].clientX - touchX.current
+            touchX.current = null
+            if (Math.abs(dx) > 50) (dx < 0 ? next : prev)() // swipe to change slide
+          }}
+        >
+          <img
+            src={images[index]}
+            alt={`${title} screenshot ${index + 1}`}
+            className="max-h-[70svh] w-full rounded-xl border border-accent/40 bg-black/40 object-contain shadow-2xl shadow-black/60"
+          />
+          {total > 1 && (
+            <>
+              <button type="button" onClick={prev} aria-label="Previous screenshot" className={`${navBtn} left-2`}>
+                <CaretLeft size={18} />
+              </button>
+              <button type="button" onClick={next} aria-label="Next screenshot" className={`${navBtn} right-2`}>
+                <CaretRight size={18} />
+              </button>
+            </>
+          )}
+        </div>
+
+        {total > 1 && (
+          <div className="flex flex-wrap justify-center">
+            {images.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={`Go to screenshot ${i + 1}`}
+                onClick={() => setIndex(i)}
+                className="group/dot flex h-6 w-5 items-center justify-center"
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
+                    i === index ? 'bg-accent' : 'bg-white/30 group-hover/dot:bg-white/60'
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+// Screenshot slideshow thumbnail with dot navigation and a "View" button.
+// Slides crossfade with a slow zoom on the active one, and the slideshow pauses
+// while hovered so a visitor can actually read the screen they're looking at.
+// Clicking the thumbnail or the button opens the full-size viewer.
+function ProjectThumbnail({ images, title }) {
+  const [active, setActive] = useState(0)
+  const [open, setOpen] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  // only mount screenshots once they're about to be shown (current + next),
+  // so a card doesn't download all of them up front
+  const [mounted, setMounted] = useState(Math.min(2, images.length))
+  const close = useCallback(() => setOpen(false), [])
+
+  useEffect(() => {
+    setMounted((n) => Math.min(images.length, Math.max(n, active + 2)))
+  }, [active, images.length])
+
+  useEffect(() => {
+    if (images.length <= 1 || open || hovered) return undefined
     const id = setInterval(() => {
       setActive((prev) => (prev + 1) % images.length)
-    }, 3000)
+    }, 3500)
     return () => clearInterval(id)
-  }, [images.length])
+  }, [images.length, open, hovered])
 
   return (
-    <div className="relative mb-5 aspect-video w-full">
-      <div className="h-full w-full overflow-hidden rounded-xl border border-line bg-black/30">
-        <img
-          src={images[active]}
-          alt={`${title} screenshot ${active + 1}`}
-          loading="lazy"
-          className="h-full w-full object-cover object-top transition-opacity duration-500 ease-in-out"
-        />
-      </div>
-
-      {images.length > 1 && (
-        <div className="absolute bottom-2 left-1/2 z-30 flex -translate-x-1/2 gap-1.5">
-          {images.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={`Show screenshot ${i + 1}`}
-              onClick={(e) => {
-                e.stopPropagation()
-                setActive(i)
-              }}
-              className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
-                i === active ? 'bg-accent' : 'bg-white/30 hover:bg-white/60'
-              }`}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* enlarged popup, escapes the card's rounded corners via the parent's
-          conditional overflow-visible (see ProjectCard) */}
+    <>
       <div
-        className={`pointer-events-none absolute left-1/2 top-1/2 z-20 w-[300%] max-w-none -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border border-accent/40 shadow-2xl shadow-black/60 transition-all duration-300 ease-out ${
-          isHovered ? 'scale-100 opacity-100' : 'scale-90 opacity-0'
-        }`}
-        style={{ aspectRatio: '16 / 9' }}
+        className="relative mb-5 aspect-video w-full cursor-zoom-in"
+        onClick={() => setOpen(true)}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
       >
-        <img
-          src={images[active]}
-          alt={`${title} screenshot ${active + 1} enlarged`}
-          className="h-full w-full object-cover object-top transition-opacity duration-500 ease-in-out"
-        />
+        <div className="relative h-full w-full overflow-hidden rounded-xl border border-line bg-black/30">
+          <div className="absolute inset-0 transition-transform duration-500 ease-out group-hover:scale-[1.03]">
+            {images.slice(0, mounted).map((src, i) => (
+              <img
+                key={src}
+                src={src}
+                alt={i === active ? `${title} screenshot ${i + 1}` : ''}
+                aria-hidden={i !== active}
+                loading="lazy"
+                decoding="async"
+                className={`fx-kenburns absolute inset-0 h-full w-full object-cover object-top ${
+                  i === active ? 'scale-[1.06] opacity-100' : 'scale-100 opacity-0'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          aria-label={`View ${title} screenshots`}
+          onClick={(e) => {
+            e.stopPropagation()
+            setOpen(true)
+          }}
+          className="absolute right-2 top-2 z-30 flex items-center gap-1.5 rounded-full border border-accent/40 bg-ink/80 px-3 py-1.5 text-xs font-medium text-accent backdrop-blur transition-colors duration-300 hover:bg-accent hover:text-ink"
+        >
+          <Eye size={14} weight="bold" />
+          View
+        </button>
+
+        {images.length > 1 && (
+          <div className="absolute bottom-0 left-1/2 z-30 flex -translate-x-1/2">
+            {images.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={`Show screenshot ${i + 1}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setActive(i)
+                }}
+                className="group/dot flex h-6 w-4 items-center justify-center"
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
+                    i === active ? 'bg-accent' : 'bg-white/30 group-hover/dot:bg-white/60'
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+
+      {open && <ImageViewer images={images} title={title} startIndex={active} onClose={close} />}
+    </>
+  )
+}
+
+// For live projects without screenshots yet: an inviting "try it" panel (same
+// footprint as a thumbnail) that opens the live site, instead of a dead placeholder.
+function LivePreview({ url, title }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Try ${title} live`}
+      className="group/try relative mb-5 flex aspect-video w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border border-accent/30 bg-[radial-gradient(circle_at_50%_40%,rgba(61,255,138,0.16),transparent_65%)] text-cream"
+    >
+      {/* faint grid so it reads like a screen, not an empty box */}
+      <span
+        aria-hidden
+        className="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(currentColor_1px,transparent_1px),linear-gradient(90deg,currentColor_1px,transparent_1px)] [background-size:22px_22px]"
+      />
+      <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-accent text-ink shadow-[0_0_30px_-4px_rgba(61,255,138,0.8)] transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover/try:scale-110">
+        <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-accent/40 [animation-duration:2s]" />
+        <Play size={22} weight="fill" className="relative translate-x-0.5" />
+      </span>
+      <span className="relative flex items-center gap-1 text-sm font-semibold">
+        Try it live
+        <ArrowUpRight size={14} weight="bold" className="transition-transform duration-300 group-hover/try:-translate-y-0.5 group-hover/try:translate-x-0.5" />
+      </span>
+    </a>
+  )
+}
+
+// Same footprint as a real thumbnail so cards without screenshots still line up.
+function ThumbnailPlaceholder() {
+  return (
+    <div className="mb-5 flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-black/20 text-muted">
+      <ImageSquare size={28} className="text-accent/70" />
+      <span className="text-xs">Preview coming soon</span>
     </div>
   )
 }
 
 function ProjectCard({ project, index }) {
   const [ref, inView] = useReveal({ threshold: 0.15 })
-  const [tilt, setTilt] = useState({ x: 0, y: 0 })
-  const [glow, setGlow] = useState({ x: 50, y: 50 })
-  const [isHovered, setIsHovered] = useState(false)
+
+  // Tilt + glow are written straight to CSS variables, so moving the mouse
+  // doesn't re-render the card (and its slideshow) on every pointer event.
+  const setVars = (el, vars) => Object.entries(vars).forEach(([k, v]) => el.style.setProperty(k, v))
+  const [settled, setSettled] = useState(false)
 
   const handleMove = (e) => {
+    if (e.pointerType !== 'mouse') return // no tilt/glow on touch
     const rect = e.currentTarget.getBoundingClientRect()
     const px = (e.clientX - rect.left) / rect.width
     const py = (e.clientY - rect.top) / rect.height
-    setTilt({ x: (py - 0.5) * -8, y: (px - 0.5) * 8 })
-    setGlow({ x: px * 100, y: py * 100 })
+    setVars(e.currentTarget, {
+      '--rx': `${(py - 0.5) * -8}deg`,
+      '--ry': `${(px - 0.5) * 8}deg`,
+      '--gx': `${px * 100}%`,
+      '--gy': `${py * 100}%`,
+    })
   }
 
   return (
     <article
       ref={ref}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseMove={handleMove}
-      onMouseLeave={() => {
-        setTilt({ x: 0, y: 0 })
-        setIsHovered(false)
-      }}
+      onPointerMove={handleMove}
+      onPointerLeave={(e) => setVars(e.currentTarget, { '--rx': '0deg', '--ry': '0deg' })}
+      // once revealed, drop the stagger delay so the tilt reacts instantly
+      onTransitionEnd={(e) => e.target === e.currentTarget && inView && setSettled(true)}
       style={{
-        transitionDelay: inView ? `${index * 90}ms` : '0ms',
+        transitionDelay: inView && !settled ? `${index * 90}ms` : '0ms',
+        // perspective() has to be part of the transform itself: a `perspective`
+        // property only affects children, which left the tilt looking flat.
         transform: inView
-          ? `translateY(0) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`
-          : 'translateY(24px)',
+          ? 'perspective(900px) translateY(0) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))'
+          : 'perspective(900px) translateY(24px)',
         opacity: inView ? 1 : 0,
       }}
-      className={`group relative flex w-full max-w-sm flex-1 flex-col justify-between rounded-2xl border border-line bg-panel p-6 [perspective:900px] transition-all duration-500 ease-out hover:border-accent/50 ${
-        isHovered ? 'overflow-visible' : 'overflow-hidden'
-      }`}
+      className={`group relative flex ${CARD_WIDTH} flex-col justify-between overflow-hidden rounded-2xl border border-line bg-panel p-5 sm:p-6 transition-all duration-500 ease-out hover:border-accent/50`}
     >
       {/* cursor-following glow, unique to project cards */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 rounded-2xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         style={{
-          background: `radial-gradient(220px circle at ${glow.x}% ${glow.y}%, rgba(61,255,138,0.08), transparent 70%)`,
+          background:
+            'radial-gradient(220px circle at var(--gx, 50%) var(--gy, 50%), rgba(61,255,138,0.08), transparent 70%)',
         }}
       />
+      <div aria-hidden className="fx-shine-wrap rounded-2xl"><span className="fx-shine" /></div>
       <div className="relative">
-        {project.images && (
-          <ProjectThumbnail images={project.images} title={project.title} isHovered={isHovered} />
+        {project.images ? (
+          <ProjectThumbnail images={project.images} title={project.title} />
+        ) : project.liveUrl ? (
+          <LivePreview url={project.liveUrl} title={project.title} />
+        ) : (
+          <ThumbnailPlaceholder />
         )}
-        <h3 className="text-lg font-medium text-cream">{project.title}</h3>
+        {project.liveUrl && (
+          // "it's live" badge: tells a visitor at a glance there's something to click
+          <span className="pointer-events-none absolute left-3 top-3 z-30 flex items-center gap-1.5 rounded-full border border-accent/40 bg-ink/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-accent backdrop-blur">
+            <span className="relative flex h-1.5 w-1.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent/70" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-accent" />
+            </span>
+            Live
+          </span>
+        )}
+        <h3 className="break-words text-lg font-medium text-cream">{project.title}</h3>
         <p className="mt-3 text-sm leading-relaxed text-muted">{project.description}</p>
         <div className="mt-5 flex flex-wrap gap-2">
           {project.stack.map((tech) => (
@@ -174,15 +406,33 @@ function ProjectCard({ project, index }) {
         </div>
       </div>
 
-      <div className="relative mt-7 flex items-center gap-5 border-t border-line pt-5">
-        <a
-          href={project.codeUrl}
-          aria-label="View source on GitHub"
-          className="flex items-center gap-1.5 text-sm font-medium text-muted transition-all duration-300 hover:text-accent"
-        >
-          <GithubLogo size={18} className="transition-transform duration-300 group-hover:rotate-12" />
-          View source
-        </a>
+      <div className="relative mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line pt-5">
+        {project.liveUrl && (
+          <a
+            href={project.liveUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open ${project.title} live demo`}
+            // the card's main call to action: filled pill with a sheen sweep
+            className="group/live relative flex items-center gap-1.5 overflow-hidden rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink shadow-[0_6px_20px_-8px_rgba(61,255,138,0.7)] transition-[transform,box-shadow] duration-300 hover:scale-[1.04] hover:shadow-[0_10px_28px_-6px_rgba(61,255,138,0.9)] active:scale-[0.97]"
+          >
+            <span aria-hidden className="fx-sheen" />
+            <span className="relative">Live demo</span>
+            <ArrowUpRight size={16} weight="bold" className="relative transition-transform duration-300 group-hover/live:-translate-y-0.5 group-hover/live:translate-x-0.5" />
+          </a>
+        )}
+        {project.codeUrl && (
+          <a
+            href={project.codeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`View ${project.title} source on GitHub`}
+            className="flex items-center gap-1.5 text-sm font-medium text-muted transition-all duration-300 hover:text-accent"
+          >
+            <GithubLogo size={18} className="transition-transform duration-300 group-hover:rotate-12" />
+            View source
+          </a>
+        )}
       </div>
     </article>
   )
@@ -199,7 +449,7 @@ function ComingSoonCard({ title, note, index }) {
         transform: inView ? 'translateY(0)' : 'translateY(24px)',
         opacity: inView ? 1 : 0,
       }}
-      className="group flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-line bg-panel/40 p-6 text-center transition-all duration-500 ease-out hover:border-accent/50"
+      className={`group flex ${CARD_WIDTH} flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-line bg-panel/40 p-6 text-center transition-all duration-500 ease-out hover:border-accent/50`}
     >
       {/* soft pulsing ring around the icon signals "in progress" without being loud */}
       <div className="relative flex h-12 w-12 items-center justify-center">
@@ -230,19 +480,20 @@ export default function Projects() {
   const [headerRef, headerInView] = useReveal()
 
   return (
-    <section id="projects" className="px-6 py-24 md:px-14 lg:px-20">
+    <section id="projects" className="px-5 py-16 sm:px-6 sm:py-24 md:px-14 lg:px-20">
       <div
         ref={headerRef}
-        className="mb-14 max-w-lg transition-all duration-700 ease-out"
+        className="mb-10 max-w-lg transition-all duration-700 ease-out sm:mb-14"
         style={{ opacity: headerInView ? 1 : 0, transform: headerInView ? 'translateY(0)' : 'translateY(16px)' }}
       >
         <h2 className="text-3xl font-semibold text-cream sm:text-4xl">Selected projects</h2>
+        <span aria-hidden className="mt-4 block h-0.5 rounded-full bg-accent transition-[width] duration-700 ease-out" style={{ width: headerInView ? '3.5rem' : '0rem' }} />
         <p className="mt-4 text-muted">
           A few builds that show how I move from a data or process problem to a working product.
         </p>
       </div>
 
-      <div className="flex flex-wrap justify-center gap-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap justify-center gap-6">
         {PROJECTS.map((project, index) => (
           <ProjectCard key={project.title} project={project} index={index} />
         ))}

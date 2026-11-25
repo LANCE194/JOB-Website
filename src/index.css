@@ -2,8 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-* {
+html {
   scroll-behavior: smooth;
+  /* keeps the layout from shifting sideways when a modal locks page scroll */
+  scrollbar-gutter: stable;
 }
 
 html, body {
@@ -18,6 +20,12 @@ body {
 ::selection {
   background-color: #3dff8a;
   color: #0a0d0b;
+}
+
+/* visible keyboard focus everywhere (mouse clicks don't trigger it) */
+:focus-visible {
+  outline: 2px solid #3dff8a;
+  outline-offset: 3px;
 }
 
 ::-webkit-scrollbar {
@@ -40,6 +48,8 @@ body {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+  html {
     scroll-behavior: auto !important;
   }
 }
