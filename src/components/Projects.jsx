@@ -38,6 +38,8 @@ import dinknest04 from '../assets/dinknest/04-courts.jpg'
 import dinknest05 from '../assets/dinknest/05-login.jpg'
 import dinknest06 from '../assets/dinknest/06-contact.jpg'
 import barangay01 from '../assets/barangay/01-cover.jpg'
+import stockpilot01 from '../assets/stockpilot/01-cover.jpg'
+import clinicflow01 from '../assets/clinicflow/01-cover.jpg'
 
 // EDIT: replace this list with your real projects — title, description, stack, and links.
 // Any project with an `images` array gets a slideshow thumbnail plus a "View" button
@@ -100,14 +102,28 @@ const PROJECTS = [
     images: [pcbuilder01, pcbuilder02, pcbuilder03, pcbuilder04, pcbuilder05],
     // EDIT: add a GitHub repo URL here to show a "View source" link too.
   },
+  {
+    title: 'StockPilot — Inventory & Sales Analytics',
+    description:
+      'An inventory and sales dashboard for small retailers: real-time stock levels, sales trends, and automatic low-stock alerts so shelves never run empty.',
+    stack: ['Python', 'Django', 'PostgreSQL', 'Chart.js'],
+    // designed cover image; swap in real screenshots as the build progresses
+    images: [stockpilot01],
+    status: 'On going project',
+  },
+  {
+    title: 'ClinicFlow — Clinic Appointments & Records',
+    description:
+      'An appointment and patient-records system for small clinics: online booking, a live patient queue per doctor, SMS reminders, and secure medical records.',
+    stack: ['Python', 'Django', 'Django REST Framework', 'Celery'],
+    images: [clinicflow01],
+    status: 'On going project',
+  },
 ]
 
-// EDIT: swap these out as real projects replace them, or delete the array
-// entirely once you no longer need a "more coming" placeholder.
-const COMING_SOON = [
-  { title: 'New project', note: 'Currently in development — details coming soon.' },
-  { title: 'Another one in the works', note: "I'm polishing this one before it goes public." },
-]
+// EDIT: add `{ title, note }` entries here to show dashed "developing soon"
+// placeholder cards after the projects above.
+const COMING_SOON = []
 
 // Every card gets the same width: 1 per row on phones, 2 from ~900px, 3 on wide
 // screens. Rows are centered, so a short last row sits in the middle.
