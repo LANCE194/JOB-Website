@@ -31,6 +31,13 @@ import pcbuilder02 from '../assets/pcbuilder/02-level-1.jpg'
 import pcbuilder03 from '../assets/pcbuilder/03-full-setup.jpg'
 import pcbuilder04 from '../assets/pcbuilder/04-2d-wiring.jpg'
 import pcbuilder05 from '../assets/pcbuilder/05-levels.jpg'
+import dinknest01 from '../assets/dinknest/01-cover.jpg'
+import dinknest02 from '../assets/dinknest/02-home.jpg'
+import dinknest03 from '../assets/dinknest/03-schedule.jpg'
+import dinknest04 from '../assets/dinknest/04-courts.jpg'
+import dinknest05 from '../assets/dinknest/05-login.jpg'
+import dinknest06 from '../assets/dinknest/06-contact.jpg'
+import barangay01 from '../assets/barangay/01-cover.jpg'
 
 // EDIT: replace this list with your real projects — title, description, stack, and links.
 // Any project with an `images` array gets a slideshow thumbnail plus a "View" button
@@ -38,13 +45,28 @@ import pcbuilder05 from '../assets/pcbuilder/05-levels.jpg'
 // so every card keeps the same layout.
 const PROJECTS = [
   {
+    title: 'DinkNest — Pickleball Club Platform',
+    description:
+      'A court-booking and club platform for a pickleball venue: a live per-court schedule, peak and off-peak rates, player accounts, events and tournaments, installable on phones as a PWA.',
+    stack: ['React', 'React Router', 'Node.js', 'PWA'],
+    liveUrl: 'https://dinknest-1.onrender.com/',
+    // src/assets/dinknest/: designed cover first, then real screens (home,
+    // schedule, courts and rates, player login, contact form).
+    images: [dinknest01, dinknest02, dinknest03, dinknest04, dinknest05, dinknest06],
+    // EDIT: add `codeUrl: 'https://github.com/...'` to show a "View source" link.
+  },
+  {
     title: 'Barangay Resident Information Management System',
     description:
       'A web platform that digitizes barangay-level resident records for Philippine local government units, replacing paper logs with searchable, structured data.',
     stack: ['Electron', 'JavaScript', 'SQLite'],
     // EDIT: add `codeUrl: 'https://github.com/...'` to show a "View source" link
     // (left out until the repo is public, so the card has no dead link).
-    // EDIT: add an `images: [...]` array here to show screenshots + the View button.
+    // designed cover image (not a real screenshot yet): swap in real screenshots
+    // from src/assets/barangay/ once the app is deployed.
+    images: [barangay01],
+    // shows a "Soon to be deployed" badge; replace with `liveUrl` once it's live
+    status: 'Soon to be deployed',
   },
   {
     title: 'AttendTrack — IVVHOA Desktop App',
@@ -400,6 +422,13 @@ function ProjectCard({ project, index }) {
             Live
           </span>
         )}
+        {!project.liveUrl && project.status && (
+          // "coming soon" counterpart of the Live badge, in amber so it doesn't read as live
+          <span className="pointer-events-none absolute left-3 top-3 z-30 flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-ink/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-300 backdrop-blur">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-300" />
+            {project.status}
+          </span>
+        )}
         <h3 className="break-words text-lg font-semibold text-cream">{project.title}</h3>
         <p className="mt-3 text-sm leading-relaxed text-muted">{project.description}</p>
         <div className="mt-5 flex flex-wrap gap-2">
@@ -415,6 +444,12 @@ function ProjectCard({ project, index }) {
       </div>
 
       <div className="relative mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line pt-5">
+        {!project.liveUrl && project.status && (
+          <span className="flex items-center gap-2 rounded-full border border-amber-300/30 px-3.5 py-1.5 text-sm font-medium text-amber-300">
+            <HourglassMedium size={16} className="transition-transform duration-500 group-hover:rotate-180" />
+            {project.status}
+          </span>
+        )}
         {project.liveUrl && (
           <a
             href={project.liveUrl}
