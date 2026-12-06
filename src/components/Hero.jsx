@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, ArrowRight, FileArrowDown, PaperPlaneTilt, Wrench, CheckCircle } from '@phosphor-icons/react'
+import { ArrowUpRight, ArrowRight, ArrowDown, ArrowUp, FileArrowDown, PaperPlaneTilt, Wrench, CheckCircle } from '@phosphor-icons/react'
 import profilePhoto from '../assets/profile.jpg'
 import resumePdf from '../assets/resume.pdf'
 import useCountUp from '../hooks/useCountUp'
@@ -7,6 +7,7 @@ import Magnetic from './Magnetic'
 import MotionVideo from './MotionVideo'
 import WordReveal from './WordReveal'
 import useParallax from '../hooks/useParallax'
+import { startDrop } from '../lib/gravityDrop'
 
 // staggered entrance: each piece of the hero rises (and unblurs) a beat after the one before
 const rise = (ms) => ({ className: 'animate-riseIn', style: { animationDelay: `${ms}ms` } })
@@ -80,6 +81,55 @@ export default function Hero({ onNavigate }) {
   const typed = useTypewriter(ROLES)
   const bgParallax = useParallax(320)
   const photoParallax = useParallax(-140)
+  // ---- "drop" easter egg: headline letters + profile card fall and pile up (lib/gravityDrop) ----
+  const h1Ref = useRef(null)
+  const dropRef = useRef(null)
+  const overlayRef = useRef(null)
+  const dropCtl = useRef(null)
+  const dropBusy = useRef(false)
+  const [dropped, setDropped] = useState(false)
+  const [canDrop] = useState(
+    () => typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+
+  const toggleDrop = async () => {
+    if (dropBusy.current || !sectionRef.current) return
+    if (!dropCtl.current) {
+      dropCtl.current = startDrop({
+        section: sectionRef.current,
+        text: h1Ref.current,
+        body: dropRef.current,
+        overlay: overlayRef.current,
+      })
+      setDropped(true)
+      return
+    }
+    dropBusy.current = true
+    await dropCtl.current.restore()
+    dropCtl.current = null
+    dropBusy.current = false
+    setDropped(false)
+  }
+
+  useEffect(() => {
+    if (!dropped) return undefined
+    // Escape puts everything back; a resize would misalign the pile, so it resets at once
+    const onKey = (e) => e.key === 'Escape' && toggleDrop()
+    const onResize = () => {
+      dropCtl.current?.destroy()
+      dropCtl.current = null
+      setDropped(false)
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('resize', onResize)
+    }
+  }, [dropped]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => () => dropCtl.current?.destroy(), [])
+
   // flips on after the first paint so the headline's word transitions actually run
   const [mounted, setMounted] = useState(false)
   useEffect(() => {
@@ -175,7 +225,7 @@ export default function Hero({ onNavigate }) {
             </span>
           </p>
 
-          <h1 className="max-w-2xl text-[2.1rem] font-extrabold leading-[1.08] text-cream min-[400px]:text-[2.5rem] sm:text-6xl lg:text-[4.1rem]">
+          <h1 ref={h1Ref} className="max-w-2xl text-[2.1rem] font-extrabold leading-[1.08] text-cream min-[400px]:text-[2.5rem] sm:text-6xl lg:text-[4.1rem]">
             {/* words rise in one by one on load */}
             <WordReveal text={HEADLINE} show={mounted} delay={180} stagger={70} />{' '}
             {/* key phrase: arrives last, moving gradient + a hand-drawn underline that draws in after */}
@@ -281,6 +331,8 @@ export default function Hero({ onNavigate }) {
              outside the entrance animation, whose transform would otherwise win ---- */}
         <div ref={photoParallax} className="will-change-transform">
         <div className="animate-riseIn [animation-delay:200ms]">
+          {/* drop wrapper: gravityDrop moves this when the card falls */}
+          <div ref={dropRef}>
           <div
             className="relative mx-auto max-w-[18rem] [perspective:1000px] sm:max-w-sm"
             onMouseMove={handlePhotoTilt}
@@ -326,9 +378,37 @@ export default function Hero({ onNavigate }) {
               </div>
             </div>
           </div>
+          </div>
+
+          {/* the hidden "drop" button: faint until hovered, stays put while the card falls */}
+          {canDrop && (
+            <div className="relative z-30 mt-7 flex justify-center">
+              <button
+                type="button"
+                onClick={toggleDrop}
+                aria-pressed={dropped}
+                aria-label={dropped ? 'Put the letters and profile back' : 'Drop the headline letters and profile (just for fun)'}
+                className={`group inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.3em] transition-all duration-300 ${
+                  dropped
+                    ? 'border border-accent/50 bg-ink/90 text-accent opacity-100 shadow-[0_0_24px_-6px_rgba(79,140,255,0.7)] backdrop-blur-md'
+                    : 'border border-transparent text-muted opacity-30 hover:border-white/10 hover:opacity-100 focus-visible:opacity-100'
+                }`}
+              >
+                {dropped ? 'put it back' : 'drop'}
+                {dropped ? (
+                  <ArrowUp size={11} weight="bold" className="transition-transform duration-300 group-hover:-translate-y-0.5" />
+                ) : (
+                  <ArrowDown size={11} weight="bold" className="transition-transform duration-300 group-hover:translate-y-0.5" />
+                )}
+              </button>
+            </div>
+          )}
         </div>
         </div>
       </div>
+
+      {/* falling letters live here while dropped (above the content, never blocks clicks) */}
+      <div ref={overlayRef} aria-hidden className="pointer-events-none absolute inset-0 z-20" />
 
       {/* scroll hint — only shown where there's room (see animations.css) */}
       <div aria-hidden className="fx-scroll-hint pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 flex-col items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-muted">

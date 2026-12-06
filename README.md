@@ -61,6 +61,9 @@ The browser-tab icon is `public/favicon.svg` (plus PNG copies for older browsers
 - **Easter egg** (`src/components/KonamiEgg.jsx`): ↑ ↑ ↓ ↓ ← → ← → B A (or tap the footer
   copyright 5 times on a phone) for a confetti shower that summons the dragons and critters.
 - **Confetti** (`src/lib/confetti.js`): also bursts from the Call / Email / Save contact buttons.
+- **Drop** (`src/lib/gravityDrop.js`): a faint "drop" button under the portrait makes the profile
+  card fall and the headline letters tumble down and pile up (push them with the mouse).
+  Click "put it back" or press Escape to restore. Hidden for reduced-motion visitors.
 
 Both switch off automatically for visitors who have "reduce motion" turned on.
 

@@ -26,6 +26,11 @@ import attendtrack05 from '../assets/attendtrack/05-contributions.png'
 import attendtrack06 from '../assets/attendtrack/06-dashboard-treasurer.png'
 import attendtrack07 from '../assets/attendtrack/07-analytics.png'
 import attendtrack08 from '../assets/attendtrack/08-about.png'
+import pcbuilder01 from '../assets/pcbuilder/01-3d-build.jpg'
+import pcbuilder02 from '../assets/pcbuilder/02-level-1.jpg'
+import pcbuilder03 from '../assets/pcbuilder/03-full-setup.jpg'
+import pcbuilder04 from '../assets/pcbuilder/04-2d-wiring.jpg'
+import pcbuilder05 from '../assets/pcbuilder/05-levels.jpg'
 
 // EDIT: replace this list with your real projects — title, description, stack, and links.
 // Any project with an `images` array gets a slideshow thumbnail plus a "View" button
@@ -68,8 +73,10 @@ const PROJECTS = [
       'An interactive PC-building game where you assemble a computer piece by piece in 3D and 2D views, plug in the cables, and clear quest levels.',
     stack: ['React', 'three.js', 'Node.js', 'SQLite'],
     liveUrl: 'https://pc-builder-game.vercel.app/',
-    // EDIT: add a GitHub repo URL here to show a "View source" link too,
-    // and an `images: [...]` array to show screenshots + the View button.
+    // screenshots live in src/assets/pcbuilder/ (3D build, a quest level, full desk
+    // setup, 2D wiring view, level map). Same pattern as AttendTrack above.
+    images: [pcbuilder01, pcbuilder02, pcbuilder03, pcbuilder04, pcbuilder05],
+    // EDIT: add a GitHub repo URL here to show a "View source" link too.
   },
 ]
 
