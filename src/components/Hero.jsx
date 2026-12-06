@@ -319,7 +319,7 @@ export default function Hero({ onNavigate }) {
           >
             {/* a year reads oddly counting up from 0, so it ticks up from 2020 instead */}
             <StatCounter target={2026} from={2020} label="CS graduate, Batch 2026" />
-            <StatCounter target={5} suffix="+" label="Freelance disciplines" />
+            <StatCounter target={5} suffix="+" label="Years experience and freelance disciplines" />
             <div className="col-span-2 sm:col-span-1">
               <p className="text-2xl font-bold text-cream sm:text-3xl">Iligan City</p>
               <p className="mt-1 text-xs text-muted">Mindanao, PH · works remote</p>
