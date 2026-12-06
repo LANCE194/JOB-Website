@@ -18,9 +18,13 @@ import {
   UserCircle,
   X,
   ArrowRight,
+  ChatsCircle,
+  ClipboardText,
+  RocketLaunch,
 } from '@phosphor-icons/react'
 import useReveal from '../hooks/useReveal'
 import useModal from '../hooks/useModal'
+import SectionHeader from './SectionHeader'
 
 // EDIT: adjust these to match the services you actually offer.
 const SERVICES = [
@@ -105,6 +109,14 @@ const TECH = {
   ],
 }
 
+// EDIT: the steps of working together, shown under the service cards
+const PROCESS = [
+  { icon: ChatsCircle, title: 'Discovery call', body: 'We talk through the problem, your goals and your budget. No cost, no commitment.' },
+  { icon: ClipboardText, title: 'Clear plan & quote', body: 'You get a written scope, timeline and price before any work starts.' },
+  { icon: Code, title: 'Build & check-ins', body: 'I build in small steps and share progress, so you can steer along the way.' },
+  { icon: RocketLaunch, title: 'Launch & support', body: 'I deploy, hand over everything you need, and stay available for fixes.' },
+]
+
 // every service card ends in a way to act on it: tech gets its service list,
 // the rest get a "Let's talk" link straight to the contact section
 const goToContact = () => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })
@@ -135,18 +147,18 @@ function ServiceCard({ icon: Icon, title, description, action, onOpen, index }) 
     >
     <div
       onPointerMove={handleMove}
-      className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-panel p-6 transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-accent/50 hover:shadow-[0_16px_40px_-20px_rgba(61,255,138,0.35)]"
+      className="card group flex h-full flex-col overflow-hidden p-6 transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-accent/50 hover:shadow-[0_20px_50px_-24px_rgba(79,140,255,0.5)]"
     >
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-        style={{ background: 'radial-gradient(260px circle at var(--gx, 50%) var(--gy, 0%), rgba(61,255,138,0.10), transparent 70%)' }}
+        style={{ background: 'radial-gradient(260px circle at var(--gx, 50%) var(--gy, 0%), rgba(79,140,255,0.10), transparent 70%)' }}
       />
       <div aria-hidden className="fx-shine-wrap rounded-2xl"><span className="fx-shine" /></div>
-      <div className="relative flex h-11 w-11 items-center justify-center rounded-full bg-accent/10 text-accent transition-all duration-500 group-hover:rotate-[360deg] group-hover:bg-accent group-hover:text-ink group-hover:shadow-[0_0_20px_-2px_rgba(61,255,138,0.7)]">
-        <Icon size={20} />
+      <div className="relative flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-accent/20 to-accent2/10 text-accent ring-1 ring-inset ring-accent/30 transition-all duration-500 group-hover:from-accent group-hover:to-accent2 group-hover:text-ink group-hover:shadow-[0_0_24px_-4px_rgba(79,140,255,0.8)]">
+        <Icon size={22} weight="duotone" />
       </div>
-      <h3 className="relative mt-5 text-base font-medium text-cream">{title}</h3>
+      <h3 className="relative mt-5 text-lg font-semibold text-cream">{title}</h3>
       <p className="relative mt-2 flex-1 text-sm leading-relaxed text-muted">{description}</p>
       {action ? (
         <button
@@ -172,8 +184,33 @@ function ServiceCard({ icon: Icon, title, description, action, onOpen, index }) 
   )
 }
 
+function ProcessStep({ icon: Icon, title, body, index }) {
+  const [ref, inView] = useReveal({ threshold: 0.3 })
+  return (
+    <li
+      ref={ref}
+      style={{
+        transitionDelay: inView ? `${index * 110}ms` : '0ms',
+        opacity: inView ? 1 : 0,
+        transform: inView ? 'translateY(0)' : 'translateY(20px)',
+      }}
+      className="card group p-6 transition-[opacity,transform,border-color] duration-500 ease-out hover:border-accent/50"
+    >
+      <div className="flex items-center justify-between">
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-accent/20 to-accent2/10 text-accent ring-1 ring-inset ring-accent/30 transition-transform duration-500 group-hover:scale-110">
+          <Icon size={20} weight="duotone" />
+        </span>
+        <span className="text-3xl font-extrabold tabular-nums text-white/[0.07] transition-colors duration-500 group-hover:text-accent/30">
+          0{index + 1}
+        </span>
+      </div>
+      <p className="mt-5 text-base font-semibold text-cream">{title}</p>
+      <p className="mt-2 text-sm leading-relaxed text-muted">{body}</p>
+    </li>
+  )
+}
+
 export default function Services() {
-  const [headerRef, headerInView] = useReveal()
   const [techOpen, setTechOpen] = useState(false)
 
   // Hero's "Tech services" button fires this event to open the list.
@@ -188,31 +225,43 @@ export default function Services() {
   const techRef = useModal(techOpen, closeTech)
 
   return (
-    <section id="services" className="px-5 py-16 sm:px-6 sm:py-24 md:px-14 lg:px-20">
-      <div
-        ref={headerRef}
-        className="mb-10 max-w-lg transition-all duration-700 ease-out sm:mb-14"
-        style={{ opacity: headerInView ? 1 : 0, transform: headerInView ? 'translateY(0)' : 'translateY(16px)' }}
+    <section id="services" className="relative isolate px-5 py-20 sm:px-6 sm:py-28 md:px-14 lg:px-20">
+      {/* soft ambient glow so the section doesn't feel flat */}
+      <div aria-hidden className="pointer-events-none absolute left-1/2 top-24 -z-10 h-72 w-[60%] -translate-x-1/2 rounded-full bg-accent/10 blur-[120px]" />
+      <SectionHeader
+        index="02"
+        eyebrow="Services"
+        title="How I can help your business"
+        lead="Freelance work spanning the full path from raw data and rough process to a working system."
+        className="mb-12 sm:mb-16"
       >
-        <h2 className="text-3xl font-semibold text-cream sm:text-4xl">What I offer</h2>
-        <span aria-hidden className="mt-4 block h-0.5 rounded-full bg-accent transition-[width] duration-700 ease-out" style={{ width: headerInView ? '3.5rem' : '0rem' }} />
-        <p className="mt-4 text-muted">
-          Freelance work spanning the full path from raw data and rough process to a working system.
-        </p>
         <button
           type="button"
           onClick={() => setTechOpen(true)}
-          className="group mt-6 inline-flex items-center gap-2 rounded-full border border-accent px-5 py-2.5 text-sm font-medium text-accent transition-all duration-300 hover:bg-accent hover:text-ink active:scale-[0.98]"
+          className="btn-ghost group mt-7 !px-5 !py-2.5"
         >
-          <Laptop size={16} weight="bold" className="transition-transform duration-300 group-hover:scale-110" />
-          Technician services
+          <Laptop size={16} weight="bold" className="text-accent transition-transform duration-300 group-hover:scale-110" />
+          Computer repair price list
         </button>
-      </div>
+      </SectionHeader>
 
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {SERVICES.map((service, index) => (
           <ServiceCard key={service.title} {...service} index={index} onOpen={() => setTechOpen(true)} />
         ))}
+      </div>
+
+      {/* How working together goes: sets expectations, which is what makes a client reach out */}
+      <div className="mt-20 sm:mt-24">
+        <p className="eyebrow">
+          <span aria-hidden className="h-px w-10 bg-gradient-to-r from-accent to-accent2" />
+          How we&rsquo;ll work
+        </p>
+        <ol className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {PROCESS.map((step, i) => (
+            <ProcessStep key={step.title} {...step} index={i} />
+          ))}
+        </ol>
       </div>
 
       {/* Computer technician service list, laid out like the flyer */}
@@ -230,7 +279,7 @@ export default function Services() {
             className="relative my-auto w-full max-w-3xl animate-popIn overflow-hidden rounded-2xl border border-accent/40 bg-panel shadow-2xl shadow-accent/10"
             onClick={(e) => e.stopPropagation()}
           >
-            <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-accent via-cream to-accent" />
+            <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-accent via-accent2 to-accent" />
             <span aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-accent/20 blur-3xl" />
 
             <button

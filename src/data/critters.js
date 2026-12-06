@@ -325,4 +325,6 @@ ${eye(51, 20)}
 ]
 
 export const CRITTERS_BY_ID = Object.fromEntries(CRITTERS.map((c) => [c.id, c]))
-export const DEFAULT_CRITTERS = ['dragon', 'unicorn', 'phoenix']
+// Off by default so a first-time visitor sees a clean, professional page;
+// the Critters button in the nav still lets anyone invite them in.
+export const DEFAULT_CRITTERS = []

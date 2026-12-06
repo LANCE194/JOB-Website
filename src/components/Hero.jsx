@@ -1,21 +1,34 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, FileArrowDown, PaperPlaneTilt, Wrench, Briefcase } from '@phosphor-icons/react'
+import { ArrowUpRight, ArrowRight, FileArrowDown, PaperPlaneTilt, Wrench, CheckCircle } from '@phosphor-icons/react'
 import profilePhoto from '../assets/profile.jpg'
 import resumePdf from '../assets/resume.pdf'
 import useCountUp from '../hooks/useCountUp'
 import Magnetic from './Magnetic'
+import MotionVideo from './MotionVideo'
+import WordReveal from './WordReveal'
+import useParallax from '../hooks/useParallax'
 
-// staggered entrance: each piece of the hero rises in a beat after the one before
+// staggered entrance: each piece of the hero rises (and unblurs) a beat after the one before
 const rise = (ms) => ({ className: 'animate-riseIn', style: { animationDelay: `${ms}ms` } })
 
-// EDIT: the roles that cycle in the typing line under the eyebrow label
+// EDIT: the roles that cycle in the typing line
+// EDIT: the headline; the gradient phrase "clear decisions." is added after it
+const HEADLINE = 'I build software that turns raw data into'
+
 const ROLES = ['Full Stack Developer', 'Data Analyst', 'Web Developer', 'Computer Technician']
+
+// EDIT: the three outcomes a client gets — keep them short and concrete
+const VALUE = [
+  'Responsive websites & web apps',
+  'Dashboards, reports & data cleanup',
+  'Laptop / PC repair & data recovery',
+]
 
 // floating skill chips that drift around the portrait (positions are mobile-safe, wider on sm+)
 const CHIPS = [
-  { label: 'React', pos: '-left-1 top-10 sm:-left-8', delay: '0s' },
-  { label: 'SQL', pos: '-right-1 top-1/3 sm:-right-8', delay: '1.2s' },
-  { label: 'Data Analysis', pos: 'bottom-24 -left-1 sm:-left-10', delay: '2.4s' },
+  { label: 'React', pos: '-left-2 top-10 sm:-left-10', delay: '0s' },
+  { label: 'SQL', pos: '-right-2 top-1/3 sm:-right-8', delay: '1.2s' },
+  { label: 'Data Analysis', pos: 'bottom-28 -left-2 sm:-left-12', delay: '2.4s' },
 ]
 
 function useTypewriter(words, { typeSpeed = 55, deleteSpeed = 30, pause = 1400 } = {}) {
@@ -51,9 +64,9 @@ function StatCounter({ target, from = 0, suffix = '', label }) {
   const [ref, value] = useCountUp(target, { from })
   return (
     <div ref={ref}>
-      <p className="text-2xl font-semibold text-accent">
+      <p className="text-2xl font-bold tabular-nums text-cream sm:text-3xl">
         {value}
-        {suffix}
+        <span className="text-accent">{suffix}</span>
       </p>
       <p className="mt-1 text-xs text-muted">{label}</p>
     </div>
@@ -65,6 +78,14 @@ export default function Hero({ onNavigate }) {
   const spotlightRef = useRef(null)
   const photoRef = useRef(null)
   const typed = useTypewriter(ROLES)
+  const bgParallax = useParallax(320)
+  const photoParallax = useParallax(-140)
+  // flips on after the first paint so the headline's word transitions actually run
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setMounted(true))
+    return () => cancelAnimationFrame(id)
+  }, [])
 
   // Opens the technician service list (modal lives in Services.jsx, which listens for this event).
   const openTechServices = () => window.dispatchEvent(new CustomEvent('open-tech-services'))
@@ -95,221 +116,220 @@ export default function Hero({ onNavigate }) {
       id="home"
       ref={sectionRef}
       onMouseMove={handleMouseMove}
-      className="relative flex min-h-screen min-h-[100svh] flex-col justify-center overflow-hidden px-5 pb-16 pt-20 sm:px-6 sm:pb-20 md:px-14 md:pt-28 lg:px-20"
+      className="relative isolate flex min-h-screen min-h-[100svh] flex-col justify-center overflow-hidden px-5 pb-20 pt-20 sm:px-6 sm:pb-24 md:px-14 md:pt-28 lg:px-20"
     >
-      {/* cursor-following spotlight — subtle, follows the pointer across the whole hero */}
-      <div
-        ref={spotlightRef}
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-70"
-        style={{
-          background:
-            'radial-gradient(480px circle at var(--x, 50%) var(--y, 50%), rgba(61,255,138,0.08), transparent 70%)',
-        }}
-      />
-      {/* ambient glow, single deliberate motion element */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-16 top-20 h-56 w-56 rounded-full sm:-right-24 sm:h-80 sm:w-80 bg-accent/10 blur-3xl animate-floatSlow"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -left-20 bottom-10 h-48 w-48 rounded-full bg-accent/5 blur-3xl animate-floatSlow [animation-delay:-3s]"
-      />
+      {/* ---- background: motion video + legibility overlays ---- */}
+      <div aria-hidden className="absolute inset-0 -z-10">
+        {/* parallax layer: the video drifts slower than the page for depth. Oversized by
+            half its travel so its edges never show; the fades below stay put. */}
+        <div ref={bgParallax} className="absolute inset-x-0 -inset-y-[160px] will-change-transform">
+          <MotionVideo opacity={0.9} />
+        </div>
+        {/* darken the copy side so text always reads, let the light show on the right */}
+        <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/75 to-ink/20" />
+        {/* fade into the page below */}
+        <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-ink to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-ink/80 to-transparent" />
+        {/* fine dot grid for texture */}
+        <div className="absolute inset-0 opacity-[0.07] [background-image:radial-gradient(#f1f5fb_1px,transparent_1px)] [background-size:28px_28px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
+        {/* cursor-following spotlight */}
+        <div
+          ref={spotlightRef}
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(520px circle at var(--x, 30%) var(--y, 40%), rgba(79,140,255,0.10), transparent 70%)',
+          }}
+        />
+      </div>
 
-      <div className="relative grid items-center gap-10 sm:gap-14 lg:grid-cols-[1.15fr_0.85fr]">
-        {/* Copy column */}
+      <div className="relative grid items-center gap-12 sm:gap-16 lg:grid-cols-[1.2fr_0.8fr]">
+        {/* ---- copy column ---- */}
         <div>
-          {/* Availability badge — tells clients you're open for work; a soft shimmer
-              sweeps across it every few seconds so it's the first thing noticed */}
+          {/* availability badge: first thing a client should notice */}
           <div
-            className={`${rise(0).className} relative mb-4 inline-flex items-center gap-2 overflow-hidden rounded-full border border-accent/30 bg-accent/5 px-3 py-1 text-[11px] font-medium text-accent`}
+            className={`${rise(0).className} relative mb-6 inline-flex items-center gap-2.5 overflow-hidden rounded-full border border-white/10 bg-white/[0.05] py-1.5 pl-2 pr-4 text-xs font-medium text-cream backdrop-blur-md`}
             style={rise(0).style}
           >
-            <span aria-hidden className="fx-sheen opacity-40" />
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent/70" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+            <span aria-hidden className="fx-sheen opacity-30" />
+            <span className="relative flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300/70" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-300" />
+              </span>
+              Available
             </span>
-            Open to freelance &amp; full-time work
+            <span className="relative">Open to freelance &amp; full-time work</span>
           </div>
-          {/* Rotating-role typing line */}
+
+          {/* name + rotating role */}
           <p
-            className={`${rise(90).className} mb-5 flex h-5 items-center text-sm font-medium text-accent`}
+            className={`${rise(90).className} mb-4 flex min-h-[1.25rem] flex-wrap items-center gap-x-2 text-sm font-medium text-muted`}
             style={rise(90).style}
           >
-            {typed}
-            <span className="ml-0.5 inline-block h-4 w-[2px] animate-blink bg-accent" />
+            <span className="text-cream">Val Wenie B. Macua</span>
+            <span aria-hidden className="h-1 w-1 rounded-full bg-muted/60" />
+            <span className="inline-flex items-center text-accent">
+              {typed}
+              <span className="ml-0.5 inline-block h-4 w-[2px] animate-blink bg-accent" />
+            </span>
           </p>
-          <h1
-            className={`${rise(180).className} max-w-xl bg-gradient-to-r from-cream via-cream to-accent bg-[length:200%_auto] bg-clip-text text-3xl font-semibold leading-[1.15] text-transparent min-[400px]:text-4xl sm:text-5xl lg:text-[3.4rem]`}
-            style={rise(180).style}
-          >
-            Val Wenie B. Macua builds software that turns raw data into{' '}
-            {/* key phrase: its own moving gradient + a hand-drawn underline that draws in
-                once the hero has settled. It carries its own bg-clip-text because
-                positioned children drop out of the parent's text clip. */}
-            <span className="relative inline-block whitespace-nowrap bg-gradient-to-r from-accent via-cream to-accent bg-[length:200%_auto] bg-clip-text text-transparent animate-gradientShift">
-              clear decisions.
+
+          <h1 className="max-w-2xl text-[2.1rem] font-extrabold leading-[1.08] text-cream min-[400px]:text-[2.5rem] sm:text-6xl lg:text-[4.1rem]">
+            {/* words rise in one by one on load */}
+            <WordReveal text={HEADLINE} show={mounted} delay={180} stagger={70} />{' '}
+            {/* key phrase: arrives last, moving gradient + a hand-drawn underline that draws in after */}
+            <span
+              className="relative inline-block whitespace-nowrap transition-[opacity,transform,filter] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
+              style={{
+                transitionDelay: `${180 + HEADLINE.split(' ').length * 70}ms`,
+                opacity: mounted ? 1 : 0,
+                transform: mounted ? 'translateY(0)' : 'translateY(0.45em)',
+                filter: mounted ? 'blur(0)' : 'blur(8px)',
+              }}
+            >
+              <span className="text-gradient animate-gradientShift">clear decisions.</span>
               <svg
                 aria-hidden
                 viewBox="0 0 200 12"
                 preserveAspectRatio="none"
-                className="fx-scribble pointer-events-none absolute -bottom-1.5 left-0 h-2.5 w-full text-accent sm:-bottom-2 sm:h-3"
+                className="fx-scribble pointer-events-none absolute -bottom-1.5 left-0 h-2.5 w-full text-accent2 sm:-bottom-2 sm:h-3"
               >
                 <path d="M3 9 C 45 3, 120 2, 197 6" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" pathLength="1" />
               </svg>
             </span>
           </h1>
-          <p className={`${rise(280).className} mt-6 max-w-md text-base leading-relaxed text-muted`} style={rise(280).style}>
-            I design and build end-to-end products — from the database to the interface — and
-            help teams read their own data well enough to act on it.
+
+          <p className={`${rise(280).className} mt-7 max-w-xl text-base leading-relaxed text-muted [text-wrap:pretty] sm:text-lg`} style={rise(280).style}>
+            I design and build end-to-end products — from the database to the interface — and help
+            teams read their own data well enough to act on it.
           </p>
 
-          {/* Computer technician description */}
-          <div className={`${rise(360).className} mt-5 max-w-md border-l-2 border-accent/60 pl-4`} style={rise(360).style}>
-            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-accent">
-              <Wrench size={14} weight="bold" />
-              Computer technician
-            </p>
-            <p className="mt-2 text-sm leading-relaxed text-muted">
-              Fast, reliable tech care you can trust. I recover data from 2.5&quot; HDD/SSD drives of
-              broken laptops, deep clean laptops and PCs to prevent overheating, and troubleshoot
-              hardware and software issues. Quality service at an affordable price, with your data
-              and devices in good hands.
-            </p>
-          </div>
+          {/* what a client gets */}
+          <ul className={`${rise(360).className} mt-6 grid max-w-xl gap-2.5 `} style={rise(360).style}>
+            {VALUE.map((v) => (
+              <li key={v} className="flex items-center gap-2.5 text-sm text-cream/90">
+                <CheckCircle size={18} weight="fill" className="shrink-0 text-accent" />
+                {v}
+              </li>
+            ))}
+          </ul>
 
-          <div className={`${rise(450).className} mt-10 flex flex-wrap items-center gap-4`} style={rise(450).style}>
-            {/* Button 1: fill-sweep animation + magnetic pull */}
-            <Magnetic>
-              <button
-                onClick={() => onNavigate('projects')}
-                className="group relative overflow-hidden rounded-full border border-accent px-7 py-3 text-sm font-medium text-accent transition-transform duration-300 hover:scale-[1.03] active:scale-[0.97]"
-              >
-                <span className="absolute inset-0 -translate-x-full bg-accent transition-transform duration-500 ease-out group-hover:translate-x-0" />
-                <span className="relative flex items-center gap-2 transition-colors duration-500 group-hover:text-ink">
-                  View my work
-                  <ArrowUpRight size={16} className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </span>
+          {/* CTAs: one primary, one secondary, then quiet text links */}
+          <div className={`${rise(450).className} mt-10 flex flex-wrap items-center gap-3 sm:gap-4`} style={rise(450).style}>
+            <Magnetic strength={0.3}>
+              <button type="button" onClick={() => onNavigate('contact')} className="btn-primary fx-glow group">
+                <span aria-hidden className="fx-sheen" />
+                <span className="relative">Start a project</span>
+                <PaperPlaneTilt
+                  size={16}
+                  weight="bold"
+                  className="relative transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:-rotate-12"
+                />
               </button>
             </Magnetic>
+            <Magnetic>
+              <button type="button" onClick={() => onNavigate('projects')} className="btn-ghost group">
+                View my work
+                <ArrowUpRight size={16} className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              </button>
+            </Magnetic>
+          </div>
 
-            {/* Button 2: my services, jumps to the Services section */}
-            <button
-              onClick={() => onNavigate('services')}
-              className="group relative overflow-hidden rounded-full border border-accent/60 px-7 py-3 text-sm font-medium text-cream transition-all duration-300 hover:scale-[1.03] hover:border-accent hover:text-accent active:scale-[0.97]"
-            >
-              <span className="relative flex items-center gap-2">
-                <Briefcase size={16} weight="bold" className="transition-transform duration-300 group-hover:scale-110" />
-                My services
-              </span>
-            </button>
-
-            {/* Button 3: tech services, opens the technician service list */}
-            <button
-              onClick={openTechServices}
-              className="group relative overflow-hidden rounded-full border border-accent/60 px-7 py-3 text-sm font-medium text-cream transition-all duration-300 hover:scale-[1.03] hover:border-accent hover:text-accent active:scale-[0.97]"
-            >
-              <span className="relative flex items-center gap-2">
-                <Wrench size={16} weight="bold" className="transition-transform duration-300 group-hover:rotate-12" />
-                Tech services
-              </span>
-            </button>
-
-            {/* Button 4: corner-draw outline animation */}
-            {/* Résumé PDF lives in src/assets/resume.pdf and is imported above, so the bundler handles the path.
-                target="_blank" opens it in a new tab; the `download` attribute suggests
-                a filename for the saved copy instead of using whatever the file is named on disk. */}
+          <div
+            className={`${rise(520).className} mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm`}
+            style={rise(520).style}
+          >
+            {/* résumé PDF is imported, so the bundler handles the path */}
             <a
               href={resumePdf}
               target="_blank"
               rel="noopener noreferrer"
               download="Val-Wenie-Macua-Resume.pdf"
-              className="group relative rounded-full px-7 py-3 text-sm font-medium text-cream transition-transform duration-300 hover:scale-[1.03] active:scale-[0.97]"
+              className="group inline-flex items-center gap-2 font-medium text-muted transition-colors hover:text-cream"
             >
-              <span className="absolute left-0 top-0 h-3 w-3 border-l border-t border-muted transition-all duration-300 group-hover:h-full group-hover:w-full group-hover:border-accent" />
-              <span className="absolute bottom-0 right-0 h-3 w-3 border-b border-r border-muted transition-all duration-300 group-hover:h-full group-hover:w-full group-hover:border-accent" />
-              <span className="relative flex items-center gap-2">
-                <FileArrowDown size={16} className="transition-transform duration-300 group-hover:translate-y-0.5" />
-                Download résumé
-              </span>
+              <FileArrowDown size={16} className="text-accent transition-transform duration-300 group-hover:translate-y-0.5" />
+              Download résumé
             </a>
-
-            {/* Button 5: the main CTA — heartbeat glow, light sheen, magnetic pull,
-                and the paper plane "takes off" on hover */}
-            <Magnetic strength={0.3}>
-              <button
-                onClick={() => onNavigate('contact')}
-                className="fx-glow group relative overflow-hidden rounded-full bg-accent px-7 py-3 text-sm font-semibold text-ink shadow-[0_8px_30px_-10px_rgba(61,255,138,0.7)] transition-[transform,box-shadow] duration-300 hover:scale-[1.05] hover:shadow-[0_12px_40px_-8px_rgba(61,255,138,0.9)] active:scale-[0.97]"
-              >
-                <span aria-hidden className="fx-sheen" />
-                <span className="relative flex items-center gap-2">
-                  Let's talk
-                  <PaperPlaneTilt
-                    size={16}
-                    weight="bold"
-                    className="transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:-rotate-12"
-                  />
-                </span>
-              </button>
-            </Magnetic>
+            <button
+              type="button"
+              onClick={openTechServices}
+              className="group inline-flex items-center gap-2 font-medium text-muted transition-colors hover:text-cream"
+            >
+              <Wrench size={16} className="text-accent transition-transform duration-300 group-hover:rotate-12" />
+              Computer repair services
+              <ArrowRight size={14} className="transition-transform duration-300 group-hover:translate-x-1" />
+            </button>
           </div>
 
-          {/* Stats — count up into view */}
+          {/* stats — count up into view */}
           <div
-            className={`${rise(560).className} mt-10 grid max-w-lg grid-cols-2 gap-6 border-t border-line pt-8 sm:mt-14 sm:grid-cols-3`}
-            style={rise(560).style}
+            className={`${rise(600).className} mt-12 grid max-w-xl grid-cols-2 gap-6 border-t border-white/10 pt-8 sm:grid-cols-3`}
+            style={rise(600).style}
           >
             {/* a year reads oddly counting up from 0, so it ticks up from 2020 instead */}
             <StatCounter target={2026} from={2020} label="CS graduate, Batch 2026" />
-            <StatCounter target={5} suffix="+" label="Freelance disciplines covered" />
+            <StatCounter target={5} suffix="+" label="Freelance disciplines" />
             <div className="col-span-2 sm:col-span-1">
-              <p className="text-2xl font-semibold text-accent">Iligan City</p>
-              <p className="mt-1 text-xs text-muted">Based in Mindanao, PH</p>
+              <p className="text-2xl font-bold text-cream sm:text-3xl">Iligan City</p>
+              <p className="mt-1 text-xs text-muted">Mindanao, PH · works remote</p>
             </div>
           </div>
         </div>
 
-        {/* Photo column */}
-        <div className="animate-riseIn [animation-delay:150ms]">
+        {/* ---- portrait column: parallax wrapper (moves a little faster than the page)
+             outside the entrance animation, whose transform would otherwise win ---- */}
+        <div ref={photoParallax} className="will-change-transform">
+        <div className="animate-riseIn [animation-delay:200ms]">
           <div
             className="relative mx-auto max-w-[18rem] [perspective:1000px] sm:max-w-sm"
             onMouseMove={handlePhotoTilt}
             onMouseLeave={() => setTilt(0, 0)}
           >
-            <div className="absolute -inset-3 rounded-[2rem] border border-line transition-transform duration-300" />
+            {/* soft halo behind the card */}
+            <div aria-hidden className="absolute -inset-8 rounded-[3rem] bg-gradient-to-br from-accent/30 via-violet/20 to-accent2/25 blur-3xl" />
             {CHIPS.map(({ label, pos, delay }) => (
               <span
                 key={label}
                 aria-hidden
-                className={`fx-float absolute z-10 rounded-full border border-accent/30 bg-ink/80 px-3 py-1 text-[11px] font-medium text-accent shadow-lg backdrop-blur ${pos}`}
+                className={`fx-float absolute z-10 rounded-full border border-white/10 bg-ink/70 px-3 py-1.5 text-[11px] font-semibold text-cream shadow-lg shadow-black/40 backdrop-blur-md ${pos}`}
                 style={{ animationDelay: delay }}
               >
+                <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-accent2 align-middle" />
                 {label}
               </span>
             ))}
-            <div
-              ref={photoRef}
-              className="relative overflow-hidden rounded-[1.75rem] border border-line bg-panel shadow-[0_0_0_rgba(0,0,0,0)] transition-[transform,box-shadow] duration-200 ease-out will-change-transform hover:shadow-[0_20px_60px_-15px_rgba(61,255,138,0.25)]"
-            >
-              {/* EDIT: swap /src/assets/profile.jpg for an updated headshot any time */}
-              <img
-                src={profilePhoto}
-                alt="Portrait of Val Wenie B. Macua"
-                fetchpriority="high"
-                decoding="async"
-                className="h-full w-full object-cover grayscale-[15%]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent" />
-              <div className="absolute bottom-5 left-5 right-5 rounded-xl border border-line bg-ink/70 px-4 py-3 backdrop-blur">
-                <p className="text-sm font-medium text-cream">Val Wenie B. Macua</p>
-                <p className="text-xs text-muted">Full Stack Developer &amp; Data Analyst</p>
+            {/* gradient hairline frame */}
+            <div className="relative rounded-[2rem] bg-gradient-to-br from-accent/70 via-white/10 to-accent2/60 p-px">
+              <div
+                ref={photoRef}
+                className="relative overflow-hidden rounded-[calc(2rem-1px)] bg-panel transition-[transform,box-shadow] duration-200 ease-out will-change-transform hover:shadow-[0_24px_70px_-20px_rgba(79,140,255,0.45)]"
+              >
+                {/* EDIT: swap src/assets/profile.jpg for an updated headshot any time */}
+                <img
+                  src={profilePhoto}
+                  alt="Portrait of Val Wenie B. Macua"
+                  fetchpriority="high"
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-transparent to-transparent" />
+                <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-ink/60 px-4 py-3 backdrop-blur-md">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-cream">Val Wenie B. Macua</p>
+                    <p className="truncate text-xs text-muted">Full Stack Developer &amp; Data Analyst</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-gradient-to-r from-accent to-accent2 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ink">
+                    For hire
+                  </span>
+                </div>
               </div>
             </div>
           </div>
         </div>
+        </div>
       </div>
+
       {/* scroll hint — only shown where there's room (see animations.css) */}
       <div aria-hidden className="fx-scroll-hint pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 flex-col items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-muted">
         <span className="flex h-8 w-5 justify-center rounded-full border border-muted/60 pt-1.5">

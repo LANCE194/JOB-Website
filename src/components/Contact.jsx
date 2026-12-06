@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { EnvelopeSimple, Phone, PhoneCall, MapPin, HandWaving, X, DownloadSimple, IdentificationCard } from '@phosphor-icons/react'
+import { EnvelopeSimple, Phone, PhoneCall, MapPin, HandWaving, X, DownloadSimple, IdentificationCard, CheckCircle } from '@phosphor-icons/react'
 import useReveal from '../hooks/useReveal'
 import useModal from '../hooks/useModal'
+import useParallax from '../hooks/useParallax'
 import Magnetic from './Magnetic'
+import MotionVideo from './MotionVideo'
+import confetti, { confettiFrom } from '../lib/confetti'
+import SectionHeader from './SectionHeader'
 
 // EDIT: replace with your real details. Both buttons and the rows below read from here.
 const CARD = {
@@ -54,6 +58,7 @@ const DOT_PATTERN = {
 export default function Contact() {
   const [leftRef, leftInView] = useReveal()
   const [cardRef, cardInView] = useReveal()
+  const bgParallax = useParallax(220)
   const [thanks, setThanks] = useState(null) // 'email' | 'dial' | 'copied' | 'saved' | null
   const [preview, setPreview] = useState(false)
   const thanksTimer = useRef(0)
@@ -82,6 +87,7 @@ export default function Contact() {
 
   // Desktop: open a Gmail compose window addressed to you, in a new tab.
   const handleEmail = (e) => {
+    confettiFrom(e.currentTarget)
     showThanks('email')
     if (isTouch()) return
     e.preventDefault()
@@ -90,6 +96,7 @@ export default function Contact() {
 
   // Phone: dial directly. Desktop: copy the number instead of triggering the app picker.
   const handleCall = async (e) => {
+    confettiFrom(e.currentTarget)
     if (isTouch()) {
       showThanks('dial')
       return
@@ -107,7 +114,9 @@ export default function Contact() {
   const handleSave = () => setPreview(true)
 
   // Step 2: download the virtual card as a .vcf file (no protocol popups, it is a plain file download).
-  const confirmSave = () => {
+  const confirmSave = (e) => {
+    // the button is inside the modal that closes, so grab its position first
+    const r = e?.currentTarget?.getBoundingClientRect()
     const blob = new Blob([buildVCard()], { type: 'text/vcard;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -118,6 +127,7 @@ export default function Contact() {
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
     setPreview(false)
+    if (r) confetti({ x: r.left + r.width / 2, y: r.top, count: 120 })
     showThanks('saved')
   }
 
@@ -129,18 +139,38 @@ export default function Contact() {
   }
 
   return (
-    <section id="contact" className="px-5 py-16 sm:px-6 sm:py-24 md:px-14 lg:px-20">
+    <section id="contact" className="relative isolate overflow-hidden px-5 pt-20 sm:px-6 sm:pt-28 md:px-14 lg:px-20">
+      {/* closing scene: the same motion video as the hero, dimmed, so the page ends
+          on the call to action with the same light it opened with */}
+      <div aria-hidden className="absolute inset-0 -z-10">
+        {/* parallax layer, oversized by half its travel so the edges never show */}
+        <div ref={bgParallax} className="absolute inset-x-0 -inset-y-[110px] will-change-transform">
+          <MotionVideo opacity={0.45} className="[transform:scaleY(-1)]" />
+        </div>
+        <div className="absolute inset-0 bg-gradient-to-b from-ink via-ink/70 to-ink" />
+      </div>
+
       <div className="grid gap-10 lg:gap-14 lg:grid-cols-[0.9fr_1.1fr]">
-        <div
-          ref={leftRef}
-          className="transition-all duration-700 ease-out"
-          style={{ opacity: leftInView ? 1 : 0, transform: leftInView ? 'translateY(0)' : 'translateY(18px)' }}
-        >
-          <h2 className="bg-gradient-to-r from-cream via-accent to-cream bg-[length:200%_auto] bg-clip-text text-3xl font-semibold text-transparent animate-gradientShift sm:text-4xl">Let's work together</h2>
-        <span aria-hidden className="mt-4 block h-0.5 rounded-full bg-accent transition-[width] duration-700 ease-out" style={{ width: leftInView ? '3.5rem' : '0rem' }} />
-          <p className="mt-4 max-w-sm text-muted">
-            Open to freelance projects and full-time roles in web development or data analysis.
-          </p>
+        <div>
+          <SectionHeader
+            index="04"
+            eyebrow="Contact"
+            title="Have a project in mind?"
+            highlight="Let’s talk."
+            lead="Open to freelance projects and full-time roles in web development or data analysis. Tell me what you need and I'll get back to you with next steps."
+          />
+          <ul
+            ref={leftRef}
+            className="mt-8 space-y-3 text-sm text-cream/90 transition-all delay-200 duration-700 ease-out"
+            style={{ opacity: leftInView ? 1 : 0, transform: leftInView ? 'translateY(0)' : 'translateY(12px)' }}
+          >
+            {['Free first consultation', 'Clear quote before any work starts', 'Remote-friendly, based in the Philippines (GMT+8)'].map((t) => (
+              <li key={t} className="flex items-center gap-2.5">
+                <CheckCircle size={18} weight="fill" className="shrink-0 text-accent" />
+                {t}
+              </li>
+            ))}
+          </ul>
         </div>
 
         {/* Calling card: visitors can call or email straight from here */}
@@ -148,7 +178,7 @@ export default function Contact() {
             eye lands on the one place a visitor can actually reach out from */}
         <div
           ref={cardRef}
-          className="fx-border-spin relative overflow-hidden rounded-2xl border border-line bg-panel p-6 transition-all duration-700 ease-out sm:p-8"
+          className="fx-border-spin relative overflow-hidden rounded-3xl border border-white/10 bg-panel/70 p-6 shadow-[0_30px_80px_-40px_rgba(79,140,255,0.6)] backdrop-blur-xl transition-all duration-700 ease-out sm:p-8"
           style={{ opacity: cardInView ? 1 : 0, transform: cardInView ? 'translateY(0)' : 'translateY(18px)' }}
         >
           <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-accent/10 blur-2xl" />
@@ -184,7 +214,7 @@ export default function Contact() {
             <Magnetic strength={0.2} className="flex">
               <a
                 href={CARD.phoneHref} onClick={handleCall}
-                className="fx-glow group relative flex flex-1 items-center justify-center gap-2 overflow-hidden rounded-full bg-accent py-3 text-sm font-semibold text-ink shadow-[0_8px_26px_-10px_rgba(61,255,138,0.7)] transition-[transform,box-shadow] duration-300 hover:scale-[1.03] hover:shadow-[0_12px_34px_-8px_rgba(61,255,138,0.9)] active:scale-[0.98]"
+                className="btn-primary fx-glow group flex-1 py-3"
               >
                 <span aria-hidden className="fx-sheen" />
                 <PhoneCall size={16} weight="bold" className="relative transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110" />
@@ -231,8 +261,10 @@ export default function Contact() {
         </div>
       </div>
 
-      <footer className="mt-16 border-t border-line pt-8 text-center text-xs text-muted">
-        © {new Date().getFullYear()} Val Wenie B. Macua. Built with React &amp; Tailwind CSS.
+      <footer className="mt-20 flex flex-col items-center justify-between gap-3 border-t border-white/10 py-8 text-xs text-muted sm:flex-row">
+        {/* psst: tapping this 5 times is the phone version of the Konami code */}
+        <span data-konami-tap className="select-none">© {new Date().getFullYear()} Val Wenie B. Macua. All rights reserved.</span>
+        <span>Iligan City, Philippines · Built with React &amp; Tailwind CSS</span>
       </footer>
 
       {/* Virtual card preview: shown before the .vcf is downloaded */}
@@ -250,10 +282,10 @@ export default function Contact() {
             <p className="mb-3 text-center text-xs uppercase tracking-[0.3em] text-muted">Virtual card preview</p>
 
             {/* Gradient border wrapper with hover tilt */}
-            <div className="rounded-3xl bg-gradient-to-br from-accent via-line to-accent/30 p-px shadow-2xl shadow-accent/10 transition-transform duration-500 ease-out hover:[transform:perspective(900px)_rotateX(3deg)_rotateY(-4deg)]">
+            <div className="rounded-3xl bg-gradient-to-br from-accent via-line to-accent2/40 p-px shadow-2xl shadow-accent/10 transition-transform duration-500 ease-out hover:[transform:perspective(900px)_rotateX(3deg)_rotateY(-4deg)]">
               <div className="relative overflow-hidden rounded-[23px] bg-panel">
                 {/* Top accent bar */}
-                <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-accent via-cream to-accent" />
+                <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-accent via-accent2 to-accent" />
 
                 {/* Dotted texture */}
                 <span aria-hidden className="pointer-events-none absolute inset-0 text-cream opacity-[0.06]" style={DOT_PATTERN} />
@@ -350,7 +382,7 @@ export default function Contact() {
                 data-autofocus
                 type="button"
                 onClick={confirmSave}
-                className="group flex items-center justify-center gap-2 rounded-full bg-accent py-3 text-sm font-semibold text-ink transition-transform duration-300 active:scale-[0.98]"
+                className="btn-primary group py-3"
               >
                 <DownloadSimple size={16} weight="bold" className="transition-transform duration-300 group-hover:translate-y-0.5" />
                 Save to contacts

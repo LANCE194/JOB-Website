@@ -13,6 +13,7 @@ import {
 } from '@phosphor-icons/react'
 import useReveal from '../hooks/useReveal'
 import useModal from '../hooks/useModal'
+import SectionHeader from './SectionHeader'
 
 // EDIT: these screenshots live in src/assets/attendtrack/ — same pattern as
 // the profilePhoto import in Hero.jsx. Add/remove imports here, then
@@ -296,14 +297,14 @@ function LivePreview({ url, title }) {
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Try ${title} live`}
-      className="group/try relative mb-5 flex aspect-video w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border border-accent/30 bg-[radial-gradient(circle_at_50%_40%,rgba(61,255,138,0.16),transparent_65%)] text-cream"
+      className="group/try relative mb-5 flex aspect-video w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border border-accent/30 bg-[radial-gradient(circle_at_50%_40%,rgba(79,140,255,0.16),transparent_65%)] text-cream"
     >
       {/* faint grid so it reads like a screen, not an empty box */}
       <span
         aria-hidden
         className="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(currentColor_1px,transparent_1px),linear-gradient(90deg,currentColor_1px,transparent_1px)] [background-size:22px_22px]"
       />
-      <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-accent text-ink shadow-[0_0_30px_-4px_rgba(61,255,138,0.8)] transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover/try:scale-110">
+      <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-accent text-ink shadow-[0_0_30px_-4px_rgba(79,140,255,0.8)] transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover/try:scale-110">
         <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-accent/40 [animation-duration:2s]" />
         <Play size={22} weight="fill" className="relative translate-x-0.5" />
       </span>
@@ -362,7 +363,7 @@ function ProjectCard({ project, index }) {
           : 'perspective(900px) translateY(24px)',
         opacity: inView ? 1 : 0,
       }}
-      className={`group relative flex ${CARD_WIDTH} flex-col justify-between overflow-hidden rounded-2xl border border-line bg-panel p-5 sm:p-6 transition-all duration-500 ease-out hover:border-accent/50`}
+      className={`card group flex ${CARD_WIDTH} flex-col justify-between overflow-hidden p-5 sm:p-6 transition-all duration-500 ease-out hover:border-accent/50 hover:shadow-[0_24px_60px_-30px_rgba(79,140,255,0.55)]`}
     >
       {/* cursor-following glow, unique to project cards */}
       <div
@@ -370,7 +371,7 @@ function ProjectCard({ project, index }) {
         className="pointer-events-none absolute inset-0 rounded-2xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         style={{
           background:
-            'radial-gradient(220px circle at var(--gx, 50%) var(--gy, 50%), rgba(61,255,138,0.08), transparent 70%)',
+            'radial-gradient(220px circle at var(--gx, 50%) var(--gy, 50%), rgba(79,140,255,0.08), transparent 70%)',
         }}
       />
       <div aria-hidden className="fx-shine-wrap rounded-2xl"><span className="fx-shine" /></div>
@@ -392,7 +393,7 @@ function ProjectCard({ project, index }) {
             Live
           </span>
         )}
-        <h3 className="break-words text-lg font-medium text-cream">{project.title}</h3>
+        <h3 className="break-words text-lg font-semibold text-cream">{project.title}</h3>
         <p className="mt-3 text-sm leading-relaxed text-muted">{project.description}</p>
         <div className="mt-5 flex flex-wrap gap-2">
           {project.stack.map((tech) => (
@@ -414,7 +415,7 @@ function ProjectCard({ project, index }) {
             rel="noopener noreferrer"
             aria-label={`Open ${project.title} live demo`}
             // the card's main call to action: filled pill with a sheen sweep
-            className="group/live relative flex items-center gap-1.5 overflow-hidden rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink shadow-[0_6px_20px_-8px_rgba(61,255,138,0.7)] transition-[transform,box-shadow] duration-300 hover:scale-[1.04] hover:shadow-[0_10px_28px_-6px_rgba(61,255,138,0.9)] active:scale-[0.97]"
+            className="btn-primary group/live !px-4 !py-2"
           >
             <span aria-hidden className="fx-sheen" />
             <span className="relative">Live demo</span>
@@ -477,21 +478,15 @@ function ComingSoonCard({ title, note, index }) {
 }
 
 export default function Projects() {
-  const [headerRef, headerInView] = useReveal()
-
   return (
-    <section id="projects" className="px-5 py-16 sm:px-6 sm:py-24 md:px-14 lg:px-20">
-      <div
-        ref={headerRef}
-        className="mb-10 max-w-lg transition-all duration-700 ease-out sm:mb-14"
-        style={{ opacity: headerInView ? 1 : 0, transform: headerInView ? 'translateY(0)' : 'translateY(16px)' }}
-      >
-        <h2 className="text-3xl font-semibold text-cream sm:text-4xl">Selected projects</h2>
-        <span aria-hidden className="mt-4 block h-0.5 rounded-full bg-accent transition-[width] duration-700 ease-out" style={{ width: headerInView ? '3.5rem' : '0rem' }} />
-        <p className="mt-4 text-muted">
-          A few builds that show how I move from a data or process problem to a working product.
-        </p>
-      </div>
+    <section id="projects" className="px-5 py-20 sm:px-6 sm:py-28 md:px-14 lg:px-20">
+      <SectionHeader
+        index="01"
+        eyebrow="Selected work"
+        title="Real projects, built end to end"
+        lead="A few builds that show how I move from a data or process problem to a working product."
+        className="mb-12 sm:mb-16"
+      />
 
       <div className="mx-auto flex max-w-7xl flex-wrap justify-center gap-6">
         {PROJECTS.map((project, index) => (

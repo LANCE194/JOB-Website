@@ -41,7 +41,7 @@ export default function CritterPicker({ open, onClose, selected, onChange }) {
       ref={panelRef}
       role="dialog"
       aria-label="Choose mythical animals"
-      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-3 right-3 z-[75] animate-popIn rounded-2xl border border-line bg-panel/95 p-4 shadow-[0_20px_60px_-15px_rgba(61,255,138,0.25)] backdrop-blur md:bottom-6 md:left-24 md:right-auto md:w-[23rem]"
+      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-3 right-3 z-[75] animate-popIn rounded-2xl border border-line bg-panel/95 p-4 shadow-[0_20px_60px_-15px_rgba(79,140,255,0.25)] backdrop-blur md:bottom-6 md:left-24 md:right-auto md:w-[23rem]"
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm font-medium text-cream">

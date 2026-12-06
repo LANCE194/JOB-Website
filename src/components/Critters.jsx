@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { makeRig } from '../data/rigs'
+import { CRITTERS_BY_ID } from '../data/critters'
+import stampShadow from '../lib/softShadow'
 
 // Mythical animals that wander the whole viewport (fixed canvas layer, so they follow you as you scroll).
 // Every animal is drawn procedurally by a "rig" (src/data/rigs): legs with a real gait, flapping feathered
@@ -32,6 +34,7 @@ export default function Critters({ selected }) {
       if (!rig) return
       states.current.set(id, {
         rig,
+        glow: CRITTERS_BY_ID[id]?.glow,
         x: rand(120, Math.max(180, W - 100)),
         y: rand(140, Math.max(200, H - 120)),
         tx: 0,
@@ -63,23 +66,32 @@ export default function Critters({ selected }) {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let W = 0
     let H = 0
+    let dpr = 1
     let raf = 0
     let last = performance.now()
+    // each animal is painted on this offscreen layer first, lit, then stamped onto
+    // the page with a soft drop shadow (see `render`)
+    const layer = document.createElement('canvas')
+    const lctx = layer.getContext('2d')
+    const quality = { shadow: true, light: true, avg: 16.7, next: performance.now() + 2500 }
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      dpr = Math.min(window.devicePixelRatio || 1, 2)
       W = window.innerWidth
       H = window.innerHeight
       canvas.width = Math.round(W * dpr)
       canvas.height = Math.round(H * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      layer.width = canvas.width
+      layer.height = canvas.height
+      lctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }
     resize() // resizing also clears the canvas
 
     // nothing picked: don't keep an empty animation loop running
     if (!selected.length) return undefined
 
-    const scale = () => (W < 640 ? 0.72 : 0.92)
+    const scale = () => (W < 640 ? 0.8 : 1.08)
     const bounds = (rig, k) => {
       const desktop = W >= 768
       const margin = rig.kind === 'chain' ? 30 : 34
@@ -187,12 +199,83 @@ export default function Critters({ selected }) {
       rig.update(s, t, dt, k)
     }
 
+    // Premium pass, shared by every rig: draw the animal on the layer, add top-left key
+    // light and bottom-right shade (only where it has pixels), then stamp it onto the
+    // page with a soft drop shadow so it reads as a solid creature, not a flat sticker.
+    const drawLit = (s, t, k) => {
+      const rig = s.rig
+      const chain = rig.kind === 'chain'
+      // box around everything the rig may draw (serpents are long; walkers/flyers tall)
+      const size = (chain ? 125 : rig.top + 34) * k
+      const cx = s.x
+      const cy = chain ? s.y : s.y - s.jumpY - rig.top * k * 0.5
+      const x0 = Math.max(0, Math.floor(cx - size))
+      const y0 = Math.max(0, Math.floor(cy - size))
+      const x1 = Math.min(W, Math.ceil(cx + size))
+      const y1 = Math.min(H, Math.ceil(cy + size))
+      if (x1 <= x0 || y1 <= y0) return
+
+      lctx.clearRect(x0, y0, x1 - x0, y1 - y0)
+      if (chain) {
+        rig.draw(lctx, s, t, k)
+      } else {
+        // body language shared by every walker/flyer: lean into the movement, stretch
+        // while airborne, squash on landing, and breathe gently when standing still
+        const air = s.jumpY > 0
+        if (s.wasAir && !air) s.squash = 0.16
+        s.wasAir = air
+        s.squash = (s.squash || 0) * 0.86
+        s.lean = (s.lean || 0) + (clamp(s.vx * 0.045, -0.15, 0.15) - (s.lean || 0)) * 0.12
+        const stretch = air ? Math.min(0.1, Math.abs(s.jumpV) * 0.014) : 0
+        const breathe = s.v < 0.2 ? Math.sin(t * 0.0032 + s.x * 0.01) * 0.018 : 0
+        const sy = 1 + stretch - s.squash + breathe
+        const sx = 1 / (1 + stretch) + s.squash * 0.7 - breathe * 0.4
+        const px = s.x
+        const py = s.y - s.jumpY // feet
+        lctx.save()
+        lctx.translate(px, py)
+        lctx.rotate(s.lean)
+        lctx.scale(sx, sy)
+        lctx.translate(-px, -py)
+        rig.draw(lctx, s, t, k)
+        lctx.restore()
+      }
+
+      if (!chain && quality.light) {
+        const r = rig.top * k * 0.75
+        lctx.save()
+        lctx.globalCompositeOperation = 'source-atop'
+        const lg = lctx.createLinearGradient(cx - r * 0.7, cy - r, cx + r * 0.7, cy + r)
+        lg.addColorStop(0, s.glow ? `${s.glow}66` : 'rgba(255,255,255,0.26)')
+        lg.addColorStop(0.42, 'rgba(255,255,255,0)')
+        lg.addColorStop(0.62, 'rgba(0,6,24,0)')
+        lg.addColorStop(1, 'rgba(0,6,24,0.42)')
+        lctx.fillStyle = lg
+        lctx.fillRect(x0, y0, x1 - x0, y1 - y0)
+        lctx.restore()
+      }
+
+      const sx = Math.floor(x0 * dpr)
+      const sy = Math.floor(y0 * dpr)
+      const sw = Math.ceil((x1 - x0) * dpr)
+      const sh = Math.ceil((y1 - y0) * dpr)
+      // things in the air throw their shadow further away than things on the ground
+      const lift = chain ? 1 : Math.min(1.6, 0.45 + (s.jumpY + (rig.kind === 'flyer' || rig.kind === 'sprite' ? 18 : 0)) / 30)
+      ctx.save()
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      if (quality.shadow) {
+        stampShadow(ctx, layer, sx, sy, sw, sh, { dx: 7 * k * lift * dpr, dy: 12 * k * lift * dpr, color: 'rgba(0,4,14,0.42)' })
+      }
+      ctx.drawImage(layer, sx, sy, sw, sh, sx, sy, sw, sh)
+      ctx.restore()
+    }
+
     const render = (t, k) => {
       ctx.clearRect(0, 0, W, H)
       // far-to-near so lower animals overlap higher ones
       const list = [...states.current.values()].sort((a, c) => a.y - c.y)
       list.forEach((s) => {
-        s.rig.draw(ctx, s, t, k)
+        drawLit(s, t, k)
         if (t < s.emoteUntil) {
           const left = s.emoteUntil - t
           ctx.save()
@@ -207,8 +290,22 @@ export default function Critters({ selected }) {
 
     const frame = (t) => {
       raf = requestAnimationFrame(frame)
-      const dt = Math.min(40, t - last) / 16.67
+      const ms = t - last
+      const dt = Math.min(40, ms) / 16.67
       last = t
+      // adaptive quality: if frames get slow, drop shadows first, then lighting
+      // (and bring them back once things are smooth again)
+      quality.avg = quality.avg * 0.95 + Math.min(100, ms) * 0.05
+      if (t > quality.next) {
+        quality.next = t + 1500
+        if (quality.avg > 24) {
+          if (quality.shadow) quality.shadow = false
+          else quality.light = false
+        } else if (quality.avg < 18) {
+          if (!quality.light) quality.light = true
+          else quality.shadow = true
+        }
+      }
       const k = scale()
       const entries = [...states.current.entries()]
       entries.forEach(([id, s]) => step(id, s, t, dt, k, entries))

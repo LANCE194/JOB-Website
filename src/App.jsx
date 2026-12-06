@@ -13,34 +13,26 @@ import ScrollProgress from './components/ScrollProgress.jsx'
 import FloatingCTA from './components/FloatingCTA.jsx'
 import Critters from './components/Critters.jsx'
 import CritterPicker from './components/CritterPicker.jsx'
-import { CRITTERS_BY_ID, DEFAULT_CRITTERS } from './data/critters.js'
+import KonamiEgg from './components/KonamiEgg.jsx'
+import { CRITTERS } from './data/critters.js'
 
 const SECTION_IDS = ['home', 'projects', 'services', 'about', 'contact']
-const CRITTER_KEY = 'portfolio:critters'
-
-const loadCritters = () => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(CRITTER_KEY))
-    if (Array.isArray(saved)) return saved.filter((id) => CRITTERS_BY_ID[id])
-  } catch {
-    /* ignore corrupt or unavailable storage */
-  }
-  return DEFAULT_CRITTERS
-}
 
 export default function App() {
   const [active, setActive] = useState('home')
   const observerRef = useRef(null)
-  const [critters, setCritters] = useState(loadCritters)
+  // Critters start empty on every page load: they only appear once picked from the
+  // paw-print button, and aren't restored on the next visit.
+  const [critters, setCritters] = useState([])
   const [pickerOpen, setPickerOpen] = useState(false)
 
+  // Konami code (see KonamiEgg): bring in five random critters if none are out yet
   useEffect(() => {
-    try {
-      localStorage.setItem(CRITTER_KEY, JSON.stringify(critters))
-    } catch {
-      /* storage unavailable */
-    }
-  }, [critters])
+    const summon = () =>
+      setCritters((cur) => (cur.length ? cur : CRITTERS.map((c) => c.id).sort(() => Math.random() - 0.5).slice(0, 5)))
+    window.addEventListener('konami', summon)
+    return () => window.removeEventListener('konami', summon)
+  }, [])
 
   useEffect(() => {
     const sections = SECTION_IDS.map((id) => document.getElementById(id)).filter(Boolean)
@@ -93,6 +85,7 @@ export default function App() {
         onChange={setCritters}
       />
       <FloatingCTA active={active} onNavigate={handleNavigate} />
+      <KonamiEgg />
 
       <div className="md:pl-24 lg:pl-28">
         <main className="mx-auto w-full min-w-0 max-w-[1600px] pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">

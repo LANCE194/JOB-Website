@@ -29,7 +29,7 @@ export default function ScrollProgress() {
     <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px]">
       <div
         ref={barRef}
-        className="h-full origin-left bg-gradient-to-r from-accent/40 via-accent to-cream shadow-[0_0_10px_rgba(61,255,138,0.7)]"
+        className="h-full origin-left bg-gradient-to-r from-accent via-accent2 to-cream shadow-[0_0_10px_rgba(79,140,255,0.7)]"
         style={{ transform: 'scaleX(0)' }}
       />
     </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import stampShadow from '../lib/softShadow'
 
 // Three segmented dragons on a canvas (pointer-events-none, so it never blocks clicks).
 // - Pick which dragon follows the cursor (or none) from the control panel, bottom-right.
@@ -59,11 +60,13 @@ const prefersReducedMotion = () =>
 const loadSettings = () => {
   // collapsed = dragons still fly, but the control panel shrinks to a small pill.
   // Phones start collapsed so the panel doesn't cover the page on first visit.
+  // Every page load starts hidden (just the small "Show dragons" pill) so clients see
+  // the work first. Other choices (which dragon follows, fighting…) are remembered.
   const fallback = {
-    follower: 'jade',
+    follower: 'azure',
     playing: true,
     fighting: true,
-    hidden: false,
+    hidden: true,
     collapsed: typeof window !== 'undefined' && window.innerWidth < 768,
   }
   try {
@@ -75,7 +78,8 @@ const loadSettings = () => {
       follower: validFollower ? saved.follower : fallback.follower,
       playing: bool('playing'),
       fighting: bool('fighting'),
-      hidden: bool('hidden'),
+      // always start hidden: dragons only appear after the visitor clicks "Show dragons"
+      hidden: true,
       collapsed: bool('collapsed'),
     }
   } catch {
@@ -156,6 +160,10 @@ export default function DragonCursor() {
     let w = 0
     let h = 0
     let scale = 1
+    let dpr = 1
+    // offscreen layer the dragons are painted on before being stamped (with shadow) onto the page
+    const layer = document.createElement('canvas')
+    const lctx = layer.getContext('2d')
     let raf = 0
     let lastT = 0
     let wasFighting = false
@@ -207,12 +215,15 @@ export default function DragonCursor() {
     const pointer = { x: 0, y: 0, type: 'mouse', last: 0, started: false, inside: true }
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      dpr = Math.min(window.devicePixelRatio || 1, 2)
       w = window.innerWidth
       h = window.innerHeight
       canvas.width = Math.round(w * dpr)
       canvas.height = Math.round(h * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      layer.width = canvas.width
+      layer.height = canvas.height
+      lctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       scale = w < 640 ? 0.75 : 1
     }
     resize()
@@ -228,7 +239,7 @@ export default function DragonCursor() {
     const angleDiff = (a, b) => ((a - b + Math.PI * 3) % TAU) - Math.PI
     const fireColor = () => FIRE_COLORS[Math.random() > 0.5 ? 0 : 1]
     const immobile = (d, t) => t < d.shockUntil || t < d.frozenUntil
-    const widthAt = (i, n) => (1.2 + 8.5 * Math.min(1, (i + 1) / 6) * (1 - i / n)) * scale
+    const widthAt = (i, n) => (1.4 + 11 * Math.min(1, (i + 1) / 5) * Math.pow(1 - i / n, 0.85)) * scale
 
     const minDist = (o, x, y) => {
       let m = Infinity
@@ -444,6 +455,7 @@ export default function DragonCursor() {
         )
       }
       d.cooldown = t + 1200 + Math.random() * 900
+      d.mouthUntil = t + 550
     }
 
     // in a fight, breathe at the nearest rival that is in range and roughly in front
@@ -528,6 +540,7 @@ export default function DragonCursor() {
       const head = d.pts[0]
       let ok = true
       if (name === 'fireball') {
+        d.mouthUntil = t + 450
         const a = foe ? Math.atan2(foe.o.pts[0].y - head.y, foe.o.pts[0].x - head.x) : headAngle(d)
         const sp = 5.5 * scale
         balls.push({
@@ -803,102 +816,449 @@ export default function DragonCursor() {
       }
     }
 
-    // smooth path through a list of [x, y] points
-    const trace = (arr, move) => {
-      if (move) ctx.moveTo(arr[0][0], arr[0][1])
-      else ctx.lineTo(arr[0][0], arr[0][1])
+    // ================= rendering =================
+    // Each dragon is painted onto an offscreen layer, then stamped onto the page three
+    // times from that layer: a soft dark drop shadow (so it reads as flying *above* the
+    // page), a faint elemental glow, then the dragon itself. Light comes from the top-left.
+    const toPath = (path, arr, move) => {
+      if (move) path.moveTo(arr[0][0], arr[0][1])
+      else path.lineTo(arr[0][0], arr[0][1])
       for (let i = 1; i < arr.length - 1; i += 1) {
-        ctx.quadraticCurveTo(arr[i][0], arr[i][1], (arr[i][0] + arr[i + 1][0]) / 2, (arr[i][1] + arr[i + 1][1]) / 2)
+        path.quadraticCurveTo(arr[i][0], arr[i][1], (arr[i][0] + arr[i + 1][0]) / 2, (arr[i][1] + arr[i + 1][1]) / 2)
       }
       const last = arr[arr.length - 1]
-      ctx.lineTo(last[0], last[1])
+      path.lineTo(last[0], last[1])
+    }
+    // unit vectors for segment k: forward along the body, and sideways (side = ±1)
+    const fwd = (d, k) => [Math.cos(d.ang[k]), Math.sin(d.ang[k])]
+    const side = (d, k, s) => [-Math.sin(d.ang[k]) * s, Math.cos(d.ang[k]) * s]
+
+    // flight dynamics for the wings: flap hard when fast, glide with wings spread when cruising
+    const updateFlight = (d, t) => {
+      const dt = Math.min(0.05, (t - (d.lastDraw || t)) / 1000)
+      d.lastDraw = t
+      const hx = d.dp[0].x
+      const hy = d.dp[0].y
+      const v = d.lastHx == null || dt === 0 ? 0 : Math.hypot(hx - d.lastHx, hy - d.lastHy) / (dt * 60)
+      d.lastHx = hx
+      d.lastHy = hy
+      d.spd = (d.spd || 0) + (Math.min(v, 14) - (d.spd || 0)) * 0.08
+      const target = d.spd > 2.4 ? 1 : 0.22
+      d.flapAmp = (d.flapAmp == null ? 1 : d.flapAmp) + (target - (d.flapAmp == null ? 1 : d.flapAmp)) * 0.04
+      d.flap = (d.flap || d.phase) + dt * (4.5 + Math.min(1, d.spd / 7) * 8)
     }
 
-    const drawWing = (d, i, side, t) => {
+    const wingGeom = (d, s) => {
+      const L = 54 * scale
+      const i = 5
       const p = d.dp[i]
-      const { accent } = d.cfg
-      const L = 36 * scale
-      const s = side
-      const flap = Math.sin(t * 0.011 + d.phase) * 0.3
-      const f1 = [L, -2 * s]
-      const f2 = [L * 0.86, L * 0.34 * s]
-      const f3 = [L * 0.55, L * 0.55 * s]
-      ctx.save()
-      ctx.translate(p.x, p.y)
-      ctx.rotate(d.ang[i] + side * (1.75 + flap))
-      ctx.beginPath()
-      ctx.moveTo(0, 0)
-      ctx.lineTo(f1[0], f1[1])
-      ctx.quadraticCurveTo(L * 0.98, L * 0.12 * s, f2[0], f2[1])
-      ctx.quadraticCurveTo(L * 0.74, L * 0.34 * s, f3[0], f3[1])
-      ctx.quadraticCurveTo(L * 0.32, L * 0.4 * s, L * 0.12, L * 0.36 * s)
-      ctx.closePath()
-      ctx.fillStyle = `rgba(${accent},0.2)`
-      ctx.fill()
-      ctx.strokeStyle = `rgba(${accent},0.85)`
-      ctx.lineWidth = 1
-      ctx.stroke()
-      ctx.beginPath()
-      ;[f1, f2, f3].forEach((f) => {
-        ctx.moveTo(0, 0)
-        ctx.lineTo(f[0], f[1])
+      const [fx, fy] = fwd(d, i)
+      const [lx, ly] = side(d, i, s)
+      const lift = Math.sin(d.flap) * d.flapAmp // +1 raised, -1 lowered
+      // seen from above, a raised or lowered wing is foreshortened; level = full span
+      const span = 1 - 0.58 * Math.abs(lift)
+      const sweep = 0.32 * lift // fingers fold back on the upstroke
+      const W = (f, l) => [p.x + fx * f + lx * l, p.y + fy * f + ly * l]
+      const base = widthAt(i, d.n) * 0.55
+      const S = W(2 * scale, base)
+      const E = W(-0.2 * L, base + 0.3 * L * span)
+      const R = W(0.12 * L, base + 0.6 * L * span)
+      const lens = [0.48, 0.62, 0.56, 0.44]
+      const angs = [-0.18, 0.42, 0.98, 1.48]
+      const tips = lens.map((len, k) => {
+        const th = angs[k] + sweep * (0.4 + k * 0.35)
+        return [R[0] + (-Math.sin(th) * fx + Math.cos(th) * span * lx) * len * L, R[1] + (-Math.sin(th) * fy + Math.cos(th) * span * ly) * len * L]
       })
-      ctx.stroke()
-      ctx.restore()
+      const q = d.dp[Math.min(10, d.n - 1)]
+      const [bx, by] = side(d, Math.min(10, d.n - 1), s)
+      const bw = widthAt(Math.min(10, d.n - 1), d.n) * 0.7
+      const B = [q.x + bx * bw, q.y + by * bw]
+
+      const membrane = new Path2D()
+      membrane.moveTo(S[0], S[1])
+      membrane.quadraticCurveTo(E[0], E[1], R[0], R[1])
+      membrane.lineTo(tips[0][0], tips[0][1])
+      for (let k = 1; k < tips.length; k += 1) {
+        // scalloped trailing edge: each panel sags in toward the wrist
+        const mx = (tips[k - 1][0] + tips[k][0]) / 2
+        const my = (tips[k - 1][1] + tips[k][1]) / 2
+        membrane.quadraticCurveTo(mx + (R[0] - mx) * 0.28, my + (R[1] - my) * 0.28, tips[k][0], tips[k][1])
+      }
+      const last = tips[tips.length - 1]
+      const mx = (last[0] + B[0]) / 2
+      const my = (last[1] + B[1]) / 2
+      membrane.quadraticCurveTo(mx + (p.x - mx) * 0.3, my + (p.y - my) * 0.3, B[0], B[1])
+      membrane.closePath()
+      return { S, E, R, tips, membrane, lift, L }
     }
 
-    const drawHead = (d) => {
-      const { accent, pale, rim, dark } = d.cfg
-      ctx.save()
-      ctx.translate(d.dp[0].x, d.dp[0].y)
-      ctx.rotate(d.ang[0])
-      ctx.scale(scale, scale)
+    const drawWing = (g, d, wg) => {
+      const { accent, deep, dark, pale, rim } = d.cfg
+      const { S, E, R, tips, membrane, lift, L } = wg
+      // membrane: denser near the arm, translucent at the edge; a raised wing catches the light
+      const lit = 0.5 + lift * 0.5
+      const grad = g.createRadialGradient(R[0], R[1], 0, R[0], R[1], L * 0.95)
+      grad.addColorStop(0, `rgba(${deep},${0.9})`)
+      grad.addColorStop(0.5, `rgba(${accent},${0.42 + lit * 0.18})`)
+      grad.addColorStop(1, `rgba(${accent},${0.14 + lit * 0.1})`)
+      g.fillStyle = grad
+      g.fill(membrane)
+      g.strokeStyle = `rgba(${rim},0.35)`
+      g.lineWidth = 0.8
+      g.stroke(membrane)
+      // finger bones: dark core with a highlight, tapering toward the tips
+      g.lineCap = 'round'
+      tips.forEach((tp, k) => {
+        g.strokeStyle = `rgba(${dark},0.9)`
+        g.lineWidth = (2 - k * 0.25) * scale
+        g.beginPath()
+        g.moveTo(R[0], R[1])
+        g.lineTo(tp[0], tp[1])
+        g.stroke()
+        g.strokeStyle = `rgba(${pale},0.45)`
+        g.lineWidth = 0.6 * scale
+        g.stroke()
+      })
+      // arm (shoulder → elbow → wrist)
+      g.strokeStyle = `rgba(${dark},0.95)`
+      g.lineWidth = 3.6 * scale
+      g.beginPath()
+      g.moveTo(S[0], S[1])
+      g.quadraticCurveTo(E[0], E[1], R[0], R[1])
+      g.stroke()
+      g.strokeStyle = `rgba(${pale},0.55)`
+      g.lineWidth = 1.2 * scale
+      g.stroke()
+      // wrist claw
+      g.fillStyle = `rgba(${rim},0.95)`
+      g.beginPath()
+      g.arc(R[0], R[1], 1.8 * scale, 0, TAU)
+      g.fill()
+    }
 
-      ctx.fillStyle = `rgba(${pale},0.95)`
+    const drawLegs = (g, d, t) => {
+      const { dark, accent, pale } = d.cfg
+      ;[4, Math.round(d.n * 0.4)].forEach((k, li) => {
+        const [fx, fy] = fwd(d, k)
+        ;[-1, 1].forEach((s) => {
+          const [lx, ly] = side(d, k, s)
+          const ww = widthAt(k, d.n)
+          // legs tuck back in flight and paddle a little
+          const pad = Math.sin(t * 0.007 + k + s * 1.3) * 0.35
+          const hip = [d.dp[k].x + lx * ww * 0.7, d.dp[k].y + ly * ww * 0.7]
+          const knee = [hip[0] + lx * 6 * scale - fx * (2 + pad * 3) * scale, hip[1] + ly * 6 * scale - fy * (2 + pad * 3) * scale]
+          const foot = [knee[0] - fx * 8 * scale + lx * 1.5 * scale, knee[1] - fy * 8 * scale + ly * 1.5 * scale]
+          g.lineCap = 'round'
+          g.lineJoin = 'round'
+          g.strokeStyle = `rgba(${dark},0.95)`
+          g.lineWidth = (li ? 3.4 : 3) * scale
+          g.beginPath()
+          g.moveTo(hip[0], hip[1])
+          g.lineTo(knee[0], knee[1])
+          g.lineTo(foot[0], foot[1])
+          g.stroke()
+          g.strokeStyle = `rgba(${accent},0.9)`
+          g.lineWidth = (li ? 1.8 : 1.6) * scale
+          g.stroke()
+          // three claws
+          g.strokeStyle = `rgba(${pale},0.9)`
+          g.lineWidth = 0.8 * scale
+          for (let c = -1; c <= 1; c += 1) {
+            g.beginPath()
+            g.moveTo(foot[0], foot[1])
+            g.lineTo(foot[0] - fx * 3 * scale + lx * c * 1.6 * scale, foot[1] - fy * 3 * scale + ly * c * 1.6 * scale)
+            g.stroke()
+          }
+        })
+      })
+    }
+
+    const bodyPath = (d) => {
+      const left = []
+      const right = []
+      for (let i = 0; i < d.n; i += 1) {
+        const nx = -Math.sin(d.ang[i])
+        const ny = Math.cos(d.ang[i])
+        const ww = widthAt(i, d.n)
+        left.push([d.dp[i].x + nx * ww, d.dp[i].y + ny * ww])
+        right.push([d.dp[i].x - nx * ww, d.dp[i].y - ny * ww])
+      }
+      const path = new Path2D()
+      toPath(path, left, true)
+      toPath(path, right.slice().reverse(), false)
+      path.closePath()
+      return path
+    }
+
+    const drawBody = (g, d, body, t) => {
+      const { accent, deep, dark, pale, rim } = d.cfg
+      const { dp, ang, n } = d
+      const grad = g.createLinearGradient(dp[0].x, dp[0].y, dp[n - 1].x, dp[n - 1].y)
+      grad.addColorStop(0, `rgba(${accent},1)`)
+      grad.addColorStop(0.55, `rgba(${deep},0.95)`)
+      grad.addColorStop(1, `rgba(${dark},0.85)`)
+      g.fillStyle = grad
+      g.fill(body)
+
+      g.save()
+      g.clip(body)
+      // inner shadow along the flanks: makes the body read as round, not flat
+      g.strokeStyle = `rgba(${dark},0.6)`
+      g.lineWidth = 7 * scale
+      g.stroke(body)
+      // scales: staggered rows of small arcs opening toward the tail
+      g.strokeStyle = `rgba(${dark},0.38)`
+      g.lineWidth = 0.75
+      for (let k = 2; k < n - 2; k += 1) {
+        const ww = widthAt(k, n)
+        const r = ww * 0.36
+        const off = k % 2 ? 0.5 : 0
+        for (let j = -1.5; j <= 1.5; j += 1) {
+          const lat = (j + off) * ww * 0.55
+          if (Math.abs(lat) > ww * 0.95) continue
+          const cx = dp[k].x - Math.sin(ang[k]) * lat
+          const cy = dp[k].y + Math.cos(ang[k]) * lat
+          g.beginPath()
+          g.arc(cx, cy, r, ang[k] + Math.PI - 1.15, ang[k] + Math.PI + 1.15)
+          g.stroke()
+        }
+      }
+      // spine highlight: a broad soft sheen and a crisp ridge, tapering with the body
+      g.lineCap = 'round'
+      for (let k = 0; k < n - 1; k += 1) {
+        const ww = widthAt(k, n)
+        g.strokeStyle = `rgba(${pale},0.2)`
+        g.lineWidth = ww * 0.9
+        g.beginPath()
+        g.moveTo(dp[k].x - 1.2 * scale, dp[k].y - 1.2 * scale)
+        g.lineTo(dp[k + 1].x - 1.2 * scale, dp[k + 1].y - 1.2 * scale)
+        g.stroke()
+      }
+      g.restore()
+
+      // status tints over the body
+      const tint = (col) => {
+        g.fillStyle = col
+        g.fill(body)
+      }
+      if (t < d.burnUntil) tint('rgba(255,120,40,0.32)')
+      if (t < d.poisonUntil) tint('rgba(130,255,70,0.28)')
+      if (t < d.frostUntil) tint('rgba(170,225,255,0.4)')
+      if (t < d.frozenUntil) tint('rgba(215,245,255,0.6)')
+      if (t < d.shockUntil) tint(`rgba(255,240,90,${0.25 + Math.random() * 0.4})`)
+      if (t < d.regenUntil) tint('rgba(150,255,190,0.25)')
+
+      g.strokeStyle = `rgba(${rim},0.45)`
+      g.lineWidth = 0.8
+      g.stroke(body)
+      if (d.shieldHp > 0) {
+        g.save()
+        g.strokeStyle = 'rgba(170,225,255,0.85)'
+        g.lineWidth = 3
+        g.shadowColor = 'rgba(170,225,255,0.9)'
+        g.shadowBlur = 10
+        g.stroke(body)
+        g.restore()
+      }
+
+      // dorsal spines down the back, alternating heights, shrinking toward the tail
+      for (let k = 1; k < n - 3; k += 1) {
+        const ww = widthAt(k, n)
+        const sz = ww * (k % 2 ? 0.5 : 0.75)
+        const [fx, fy] = fwd(d, k)
+        const nx = -fy
+        const ny = fx
+        const x = dp[k].x
+        const y = dp[k].y
+        g.beginPath()
+        g.moveTo(x + fx * sz * 0.5, y + fy * sz * 0.5)
+        g.lineTo(x + nx * sz * 0.38, y + ny * sz * 0.38)
+        g.lineTo(x - fx * sz * 1.5, y - fy * sz * 1.5)
+        g.lineTo(x - nx * sz * 0.38, y - ny * sz * 0.38)
+        g.closePath()
+        g.fillStyle = `rgba(${pale},0.92)`
+        g.fill()
+        g.strokeStyle = `rgba(${dark},0.6)`
+        g.lineWidth = 0.6
+        g.stroke()
+      }
+
+      // spade at the tip of the tail
+      const tp = dp[n - 1]
+      const [fx, fy] = fwd(d, n - 1)
+      const nx = -fy
+      const ny = fx
+      const Ls = 15 * scale
+      const Ws = 7 * scale
+      g.beginPath()
+      g.moveTo(tp.x + fx * 2 * scale, tp.y + fy * 2 * scale)
+      g.quadraticCurveTo(tp.x + nx * Ws - fx * Ls * 0.2, tp.y + ny * Ws - fy * Ls * 0.2, tp.x - fx * Ls, tp.y - fy * Ls)
+      g.quadraticCurveTo(tp.x - nx * Ws - fx * Ls * 0.2, tp.y - ny * Ws - fy * Ls * 0.2, tp.x + fx * 2 * scale, tp.y + fy * 2 * scale)
+      g.fillStyle = `rgba(${accent},0.95)`
+      g.fill()
+      g.strokeStyle = `rgba(${rim},0.7)`
+      g.lineWidth = 0.8
+      g.stroke()
+    }
+
+    const drawHead = (g, d, t) => {
+      const { accent, deep, pale, rim, dark } = d.cfg
+      const open = Math.max(0, Math.min(1, ((d.mouthUntil || 0) - t) / 250))
+      g.save()
+      g.translate(d.dp[0].x, d.dp[0].y)
+      g.rotate(d.ang[0])
+      g.scale(scale * 1.38, scale * 1.38)
+      g.lineJoin = 'round'
+      g.lineCap = 'round'
+
+      // whiskers trailing from the snout, rippling as it flies
+      g.strokeStyle = `rgba(${pale},0.7)`
+      g.lineWidth = 0.7
       ;[-1, 1].forEach((s) => {
-        ctx.beginPath()
-        ctx.moveTo(-1, 4 * s)
-        ctx.quadraticCurveTo(-11, 12 * s, -21, 8 * s)
-        ctx.quadraticCurveTo(-11, 6 * s, -3, 2 * s)
-        ctx.closePath()
-        ctx.fill()
+        g.beginPath()
+        g.moveTo(19, s * 2.2)
+        for (let j = 1; j <= 9; j += 1) {
+          g.lineTo(19 - j * 4.4, s * (3 + j * 1.25 + Math.sin(t * 0.006 - j * 0.65 + d.phase) * j * 0.45))
+        }
+        g.stroke()
       })
 
-      ctx.beginPath()
-      ctx.moveTo(-7, -6)
-      ctx.quadraticCurveTo(4, -9, 15, -3.5)
-      ctx.lineTo(18, 0)
-      ctx.lineTo(15, 3.5)
-      ctx.quadraticCurveTo(4, 9, -7, 6)
-      ctx.closePath()
-      ctx.shadowColor = `rgba(${accent},0.7)`
-      ctx.shadowBlur = 12
-      ctx.fillStyle = `rgba(${accent},1)`
-      ctx.fill()
-      ctx.shadowBlur = 0
-      ctx.strokeStyle = `rgba(${rim},0.9)`
-      ctx.lineWidth = 1
-      ctx.stroke()
+      // swept-back horns with ridges
+      ;[-1, 1].forEach((s) => {
+        const hg = g.createLinearGradient(0, s * 4, -22, s * 13)
+        hg.addColorStop(0, `rgba(${pale},1)`)
+        hg.addColorStop(1, `rgba(${rim},0.85)`)
+        g.fillStyle = hg
+        g.beginPath()
+        g.moveTo(1, s * 3.6)
+        g.quadraticCurveTo(-9, s * 5.5, -23, s * 13.5)
+        g.quadraticCurveTo(-12, s * 8.4, -3, s * 7.6)
+        g.closePath()
+        g.fill()
+        g.strokeStyle = `rgba(${dark},0.45)`
+        g.lineWidth = 0.5
+        for (let r = 1; r <= 4; r += 1) {
+          const x = -3 - r * 4
+          g.beginPath()
+          g.moveTo(x, s * (5 + r * 1.3))
+          g.lineTo(x - 1.2, s * (6.6 + r * 1.5))
+          g.stroke()
+        }
+        // cheek frill
+        g.fillStyle = `rgba(${accent},0.75)`
+        g.beginPath()
+        g.moveTo(-3, s * 6.2)
+        g.lineTo(-12, s * 12)
+        g.lineTo(-9, s * 8.2)
+        g.lineTo(-16, s * 9.6)
+        g.lineTo(-7, s * 5.6)
+        g.closePath()
+        g.fill()
+      })
 
-      ctx.fillStyle = '#ffb347'
+      // skull
+      const skull = new Path2D()
+      skull.moveTo(-8, -6.5)
+      skull.bezierCurveTo(-2, -9.2, 6, -8.6, 12, -5.4)
+      skull.bezierCurveTo(16, -4, 20, -2.7, 23.5, -1.7)
+      skull.quadraticCurveTo(26, 0, 23.5, 1.7)
+      skull.bezierCurveTo(20, 2.7, 16, 4, 12, 5.4)
+      skull.bezierCurveTo(6, 8.6, -2, 9.2, -8, 6.5)
+      skull.quadraticCurveTo(-11, 0, -8, -6.5)
+      skull.closePath()
+      const sg = g.createLinearGradient(0, -9, 0, 9)
+      sg.addColorStop(0, `rgba(${pale},1)`)
+      sg.addColorStop(0.35, `rgba(${accent},1)`)
+      sg.addColorStop(1, `rgba(${deep},1)`)
+      g.fillStyle = sg
+      g.fill(skull)
+      g.strokeStyle = `rgba(${dark},0.7)`
+      g.lineWidth = 0.7
+      g.stroke(skull)
+
+      // brow ridges and snout ridge
+      g.strokeStyle = `rgba(${dark},0.55)`
+      g.lineWidth = 0.9
       ;[-1, 1].forEach((s) => {
-        ctx.beginPath()
-        ctx.arc(4, 4.2 * s, 1.9, 0, TAU)
-        ctx.fill()
+        g.beginPath()
+        g.moveTo(2, s * 5.2)
+        g.quadraticCurveTo(7, s * 6.6, 11, s * 4.4)
+        g.stroke()
       })
-      ctx.fillStyle = '#2a0d00'
+      g.beginPath()
+      g.moveTo(12, 0)
+      g.lineTo(22, 0)
+      g.strokeStyle = `rgba(${dark},0.3)`
+      g.stroke()
+
+      // open jaws: a dark wedge with fire glowing inside
+      if (open > 0.01) {
+        const fg = g.createRadialGradient(24, 0, 0, 24, 0, 9)
+        fg.addColorStop(0, `rgba(255,240,200,${open})`)
+        fg.addColorStop(0.4, `rgba(255,150,50,${0.8 * open})`)
+        fg.addColorStop(1, 'rgba(255,90,30,0)')
+        g.fillStyle = `rgba(20,4,0,${0.9 * open})`
+        g.beginPath()
+        g.moveTo(9, 0)
+        g.lineTo(26, -3.4 * open)
+        g.lineTo(26, 3.4 * open)
+        g.closePath()
+        g.fill()
+        g.fillStyle = fg
+        g.beginPath()
+        g.arc(24, 0, 9, 0, TAU)
+        g.fill()
+      }
+
+      // nostrils
+      g.fillStyle = `rgba(${dark},0.85)`
       ;[-1, 1].forEach((s) => {
-        ctx.beginPath()
-        ctx.arc(4.6, 4.2 * s, 0.7, 0, TAU)
-        ctx.fill()
+        g.beginPath()
+        g.ellipse(21.2, s * 1.4, 1.1, 0.55, s * 0.4, 0, TAU)
+        g.fill()
       })
-      ctx.fillStyle = `rgba(${dark},0.8)`
-      ;[-1.4, 1.4].forEach((y) => {
-        ctx.beginPath()
-        ctx.arc(14, y, 0.9, 0, TAU)
-        ctx.fill()
+
+      // glowing eyes with slit pupils
+      ;[-1, 1].forEach((s) => {
+        g.save()
+        g.translate(7.5, s * 4.4)
+        g.rotate(s * 0.25)
+        const eg = g.createRadialGradient(0, 0, 0, 0, 0, 2.8)
+        eg.addColorStop(0, '#fff6c4')
+        eg.addColorStop(0.45, '#ffc247')
+        eg.addColorStop(1, '#ff6a00')
+        g.shadowColor = 'rgba(255,170,60,0.9)'
+        g.shadowBlur = 6
+        g.fillStyle = eg
+        g.beginPath()
+        g.ellipse(0, 0, 2.8, 1.5, 0, 0, TAU)
+        g.fill()
+        g.shadowBlur = 0
+        g.fillStyle = '#1a0600'
+        g.beginPath()
+        g.ellipse(0.3, 0, 0.45, 1.25, 0, 0, TAU)
+        g.fill()
+        g.fillStyle = 'rgba(255,255,255,0.85)'
+        g.beginPath()
+        g.arc(-0.8, -0.5, 0.4, 0, TAU)
+        g.fill()
+        g.restore()
       })
-      ctx.restore()
+
+      // specular glint on the skull
+      g.fillStyle = 'rgba(255,255,255,0.16)'
+      g.beginPath()
+      g.ellipse(4, -3.4, 6, 1.8, -0.1, 0, TAU)
+      g.fill()
+      g.restore()
+
+      // the odd wisp of smoke from the nostrils
+      if (open < 0.01 && Math.random() < 0.035) {
+        const [fx, fy] = fwd(d, 0)
+        const x = d.dp[0].x + fx * 22 * scale
+        const y = d.dp[0].y + fy * 22 * scale
+        spark(x, y, -fx * 0.6 + (Math.random() - 0.5) * 0.3, -fy * 0.6 - 0.25, 0.8, 'rgba(200,210,230,0.45)')
+      }
     }
 
     // health bar and status pips above the head
@@ -934,90 +1294,48 @@ export default function DragonCursor() {
     }
 
     const drawDragon = (d, t, fighting) => {
-      const { accent, deep, dark } = d.cfg
-      const { dp, ang, n } = d
+      updateFlight(d, t)
+      // bounding box of everything this dragon draws, in CSS px
+      let x0 = Infinity
+      let y0 = Infinity
+      let x1 = -Infinity
+      let y1 = -Infinity
+      d.dp.forEach((p) => {
+        if (p.x < x0) x0 = p.x
+        if (p.y < y0) y0 = p.y
+        if (p.x > x1) x1 = p.x
+        if (p.y > y1) y1 = p.y
+      })
+      const m = 90 * scale
+      x0 = Math.max(0, Math.floor(x0 - m))
+      y0 = Math.max(0, Math.floor(y0 - m))
+      x1 = Math.min(w, Math.ceil(x1 + m))
+      y1 = Math.min(h, Math.ceil(y1 + m))
+      if (x1 <= x0 || y1 <= y0) return
+
+      const g = lctx
+      g.clearRect(x0, y0, x1 - x0, y1 - y0)
+      const body = bodyPath(d)
+      const wings = [-1, 1].map((s) => wingGeom(d, s))
+      wings.forEach((wg) => drawWing(g, d, wg))
+      drawLegs(g, d, t)
+      drawBody(g, d, body, t)
+      drawHead(g, d, t)
+
+      // stamp the layer: shadow, glow, then the dragon (bitmap coordinates)
+      const sx = Math.floor(x0 * dpr)
+      const sy = Math.floor(y0 * dpr)
+      const sw = Math.ceil((x1 - x0) * dpr)
+      const sh = Math.ceil((y1 - y0) * dpr)
+      ctx.save()
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.globalAlpha = d.alpha
-      drawWing(d, 6, -1, t)
-      drawWing(d, 6, 1, t)
+      stampShadow(ctx, layer, sx, sy, sw, sh, { dx: 10 * scale * dpr, dy: 18 * scale * dpr, color: 'rgba(0,4,14,0.45)', down: 7 })
+      stampShadow(ctx, layer, sx, sy, sw, sh, { color: `rgba(${d.cfg.accent},0.22)`, down: 8, spread: 1.05 })
+      ctx.drawImage(layer, sx, sy, sw, sh, sx, sy, sw, sh)
+      ctx.restore()
 
-      const left = []
-      const right = []
-      for (let i = 0; i < n; i += 1) {
-        const nx = -Math.sin(ang[i])
-        const ny = Math.cos(ang[i])
-        const ww = widthAt(i, n)
-        left.push([dp[i].x + nx * ww, dp[i].y + ny * ww])
-        right.push([dp[i].x - nx * ww, dp[i].y - ny * ww])
-      }
-      const grad = ctx.createLinearGradient(dp[0].x, dp[0].y, dp[n - 1].x, dp[n - 1].y)
-      grad.addColorStop(0, `rgba(${accent},0.95)`)
-      grad.addColorStop(1, `rgba(${deep},0.55)`)
-      ctx.beginPath()
-      trace(left, true)
-      trace(right.slice().reverse(), false)
-      ctx.closePath()
-      ctx.fillStyle = grad
-      ctx.shadowColor = `rgba(${accent},0.55)`
-      ctx.shadowBlur = 14
-      ctx.fill()
-      ctx.shadowBlur = 0
-      ctx.strokeStyle = `rgba(${accent},0.9)`
-      ctx.lineWidth = 1
-      ctx.stroke()
-
-      // status tints over the body
-      if (t < d.burnUntil) {
-        ctx.fillStyle = 'rgba(255,120,40,0.32)'
-        ctx.fill()
-      }
-      if (t < d.poisonUntil) {
-        ctx.fillStyle = 'rgba(130,255,70,0.28)'
-        ctx.fill()
-      }
-      if (t < d.frostUntil) {
-        ctx.fillStyle = 'rgba(170,225,255,0.4)'
-        ctx.fill()
-      }
-      if (t < d.frozenUntil) {
-        ctx.fillStyle = 'rgba(215,245,255,0.6)'
-        ctx.fill()
-      }
-      if (t < d.shockUntil) {
-        ctx.fillStyle = `rgba(255,240,90,${0.25 + Math.random() * 0.4})`
-        ctx.fill()
-      }
-      if (t < d.regenUntil) {
-        ctx.fillStyle = 'rgba(150,255,190,0.25)'
-        ctx.fill()
-      }
-      if (d.shieldHp > 0) {
-        ctx.strokeStyle = 'rgba(170,225,255,0.85)'
-        ctx.lineWidth = 3
-        ctx.shadowColor = 'rgba(170,225,255,0.9)'
-        ctx.shadowBlur = 10
-        ctx.stroke()
-        ctx.shadowBlur = 0
-        ctx.lineWidth = 1
-      }
-
-      // scale chevrons down the back
-      ctx.fillStyle = `rgba(${dark},0.55)`
-      for (let i = 2; i < n - 2; i += 2) {
-        const ww = widthAt(i, n)
-        ctx.save()
-        ctx.translate(dp[i].x, dp[i].y)
-        ctx.rotate(ang[i])
-        ctx.beginPath()
-        ctx.moveTo(ww * 0.5, 0)
-        ctx.lineTo(-ww * 0.4, -ww * 0.75)
-        ctx.lineTo(-ww * 0.15, 0)
-        ctx.lineTo(-ww * 0.4, ww * 0.75)
-        ctx.closePath()
-        ctx.fill()
-        ctx.restore()
-      }
-
-      drawHead(d)
+      ctx.globalAlpha = d.alpha
       if (fighting) drawBar(d, t)
       ctx.globalAlpha = 1
     }
@@ -1259,6 +1577,13 @@ export default function DragonCursor() {
   const togglePlaying = () => setSettings((s) => ({ ...s, playing: !s.playing }))
   const toggleFighting = () => setSettings((s) => ({ ...s, fighting: !s.fighting }))
   const toggleHidden = () => setSettings((s) => ({ ...s, hidden: !s.hidden }))
+
+  // Konami code easter egg summons the dragons
+  useEffect(() => {
+    const summon = () => setSettings((s) => ({ ...s, hidden: false }))
+    window.addEventListener('konami', summon)
+    return () => window.removeEventListener('konami', summon)
+  }, [])
   const setCollapsed = (collapsed) => setSettings((s) => ({ ...s, collapsed }))
 
   // drag the panel by its handle (mouse, pen or touch)
@@ -1336,9 +1661,17 @@ export default function DragonCursor() {
           }}
           aria-expanded={settings.hidden ? undefined : false}
           title={settings.hidden ? 'Click to show, drag to move' : 'Click for dragon controls, drag to move'}
-          className={`pointer-events-auto fixed ${DOCK} z-[70] cursor-grab touch-none select-none rounded-full active:cursor-grabbing border border-white/20 bg-black/65 px-4 py-2 text-xs text-white/85 backdrop-blur transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`}
+          className={`pointer-events-auto fixed ${DOCK} z-[70] cursor-grab touch-none select-none rounded-full active:cursor-grabbing border border-white/20 bg-black/65 px-2.5 py-2 text-xs text-white/85 opacity-80 backdrop-blur transition-[colors,opacity] hover:bg-white/10 hover:opacity-100 md:px-4 md:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`}
         >
-          {settings.hidden ? 'Show dragons' : '🐉 Dragons'}
+          {/* phones: icon only, so the pill doesn't sit on top of page content */}
+          {settings.hidden ? (
+            <>
+              <span aria-hidden>🐉</span>
+              <span className="sr-only md:not-sr-only md:ml-1.5">Show dragons</span>
+            </>
+          ) : (
+            '🐉 Dragons'
+          )}
         </button>
       )}
       {!reduced && !settings.hidden && !settings.collapsed && (

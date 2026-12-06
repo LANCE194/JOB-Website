@@ -78,7 +78,7 @@ export default function FloatingCTA({ active, onNavigate }) {
           role="status"
           className="fx-bubble absolute bottom-full right-0 mb-3 w-max max-w-[16rem] [--fx-from:8px] [--fx-origin:bottom_right] md:bottom-auto md:top-full md:mb-0 md:mt-3 md:[--fx-from:-8px] md:[--fx-origin:top_right]"
         >
-          <div className="relative rounded-2xl border border-accent/40 bg-panel/95 py-3 pl-4 pr-9 text-left shadow-[0_16px_40px_-12px_rgba(61,255,138,0.45)] backdrop-blur">
+          <div className="relative rounded-2xl border border-accent/40 bg-panel/95 py-3 pl-4 pr-9 text-left shadow-[0_16px_40px_-12px_rgba(79,140,255,0.45)] backdrop-blur">
             <button type="button" onClick={go} className="block text-left">
               <span className="block text-sm font-semibold text-cream">Have a project in mind? 👋</span>
               <span className="mt-0.5 block text-xs text-muted">Let&rsquo;s talk about it — I&rsquo;m open for work.</span>
@@ -107,7 +107,7 @@ export default function FloatingCTA({ active, onNavigate }) {
         tabIndex={show ? 0 : -1}
         aria-hidden={!show}
         aria-label="Hire me — jump to the contact section"
-        className="group relative flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-ink shadow-[0_10px_30px_-8px_rgba(61,255,138,0.6)] [transition:transform_0.3s,box-shadow_0.3s,translate_0.35s_cubic-bezier(0.2,0.9,0.3,1.3)] hover:scale-105 hover:shadow-[0_14px_40px_-6px_rgba(61,255,138,0.85)] active:scale-95"
+        className="group relative flex items-center gap-2 rounded-full bg-gradient-to-r from-accent to-accent2 px-5 py-3 text-sm font-semibold text-ink shadow-[0_10px_30px_-8px_rgba(79,140,255,0.6)] [transition:transform_0.3s,box-shadow_0.3s,translate_0.35s_cubic-bezier(0.2,0.9,0.3,1.3)] hover:scale-105 hover:shadow-[0_14px_40px_-6px_rgba(79,140,255,0.85)] active:scale-95"
       >
         <span aria-hidden className="fx-glow absolute inset-0 rounded-full" />
         <span className="relative flex h-2 w-2">

@@ -1,9 +1,34 @@
 # Val Wenie B. Macua — Portfolio
 
-A React + Vite + Tailwind CSS single-page portfolio, styled after the Codespot reference
-(dark background, signal-green accent, Poppins type) with a left-hand icon sidebar
-(Home / Projects / Services / About / Contact), Phosphor icons, and a sliding
+A React + Vite + Tailwind CSS single-page portfolio: midnight-navy surfaces with a
+royal-blue → cyan accent, Plus Jakarta Sans type, a looping motion-video hero, a left-hand
+icon sidebar (Home / Projects / Services / About / Contact), Phosphor icons, and a sliding
 tool/tech marquee.
+
+## Colours
+
+All colours are Tailwind tokens in `tailwind.config.js` (`ink`, `panel`, `line`, `accent`,
+`accent2`, `cream`, `muted`…). Change them there and the whole site follows. Glows that need
+transparency use `rgba(79,140,255,…)`, which is `accent`. Shared button and card styles
+(`btn-primary`, `btn-ghost`, `card`, `eyebrow`, `text-gradient`) live in `src/index.css`.
+
+## Motion video
+
+The hero (and, dimmed, the contact section) plays `src/assets/video/hero-loop.webm` / `.mp4`
+through `src/components/MotionVideo.jsx`. It's muted and loops, plays only while on screen,
+and shows the still `hero-poster.jpg` to visitors with reduced motion or data saver on.
+
+The clip (aurora light, a slowly drifting constellation of connected dots, and floating
+particles) is generated, not stock footage. Both video layers use a gentle parallax
+(`src/hooks/useParallax.js`). To re-render it (say after changing the palette):
+
+```bash
+pip install numpy imageio-ffmpeg
+python scripts/make_hero_video.py src/assets/video
+```
+
+To use your own footage instead, replace those files (keep the names), or change the imports
+at the top of `MotionVideo.jsx`. Keep it short (8–15 s) and under ~2 MB.
 
 ## Editable content
 
@@ -19,21 +44,31 @@ personalize before publishing:
 
 Your photo lives at `src/assets/profile.jpg` — replace that file (keep the same name) to swap it.
 Your résumé lives at `src/assets/resume.pdf` — same deal, replace it and keep the name.
+The browser-tab icon is `public/favicon.svg` (plus PNG copies for older browsers and iPhones).
 
 ## Fun extras
 
-- **Dragons** (`src/components/DragonCursor.jsx`): three canvas dragons; one follows the cursor.
-  The control panel (bottom-right on desktop, bottom-left on phones) can be dragged, minimized,
+- **Dragons** (`src/components/DragonCursor.jsx`): three canvas dragons with articulated bat-like
+  wings (they flap hard when fast and glide when cruising), scaled bodies, spine plates, legs,
+  horns, glowing eyes and jaws that open when they breathe fire; one follows the cursor.
+  They start hidden on every page load; the small "Show dragons" pill turns them on. The control panel (bottom-right on desktop, bottom-left on phones) can be dragged, minimized,
   or hidden, and remembers its settings in `localStorage`.
 - **Critters** (`src/components/Critters.jsx`, `src/data/`): mythical animals that wander the
-  screen, picked from the paw-print button in the nav.
+  screen, picked from the paw-print button in the nav. None show until picked, on every visit.
+  Every creature gets shared lighting, a soft drop shadow, and body language (lean, jump
+  stretch, landing squash, idle breathing). If the frame rate drops, shadows and then lighting
+  switch off automatically.
+- **Easter egg** (`src/components/KonamiEgg.jsx`): ↑ ↑ ↓ ↓ ← → ← → B A (or tap the footer
+  copyright 5 times on a phone) for a confetti shower that summons the dragons and critters.
+- **Confetti** (`src/lib/confetti.js`): also bursts from the Call / Email / Save contact buttons.
 
 Both switch off automatically for visitors who have "reduce motion" turned on.
 
 ## Project layout
 
 - `src/components/` — one file per section / widget
-- `src/hooks/` — `useReveal` (scroll-in animations), `useCountUp`, `useModal` (shared
+- `src/components/WordReveal.jsx` — word-by-word heading reveal (used by `SectionHeader` and the hero)
+- `src/hooks/` — `useReveal` (scroll-in animations), `useParallax`, `useCountUp`, `useModal` (shared
   Escape / scroll-lock / focus handling for every pop-up)
 - `src/data/` — critter definitions and their drawing "rigs"
 - `src/assets/` — images and the résumé (only files that are imported get bundled)
