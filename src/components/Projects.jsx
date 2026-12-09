@@ -47,6 +47,29 @@ import clinicflow01 from '../assets/clinicflow/01-cover.jpg'
 // so every card keeps the same layout.
 const PROJECTS = [
   {
+    title: 'AttendTrack — IVVHOA Attendance & Dues System',
+    description:
+      'Attendance and dues management for a village homeowners association: QR check-in passes, live meeting attendance, contributions and penalties, analytics, and role-based dashboards for officers and homeowners. Runs offline-first on desktop and on the web; the live demo has one-click sample accounts.',
+    stack: ['Electron', 'React', 'Node.js', 'SQLite'],
+    // public visitor demo: sample data, one-click demo accounts on the login page
+    liveUrl: 'https://ivvhoa-demo.onrender.com/',
+    // EDIT: screenshots cycle through automatically as a slideshow. Drop the
+    // image files into src/assets/attendtrack/, add an import for each one
+    // at the top of this file (see above), then list the imported variables
+    // here in slide order.
+    images: [
+      attendtrack01,
+      attendtrack02,
+      attendtrack03,
+      attendtrack04,
+      attendtrack05,
+      attendtrack06,
+      attendtrack07,
+      attendtrack08,
+    ],
+    codeUrl: 'https://github.com/LANCE194/IVVHOA-project',
+  },
+  {
     title: 'DinkNest — Pickleball Club Platform',
     description:
       'A court-booking and club platform for a pickleball venue: a live per-court schedule, peak and off-peak rates, player accounts, events and tournaments, installable on phones as a PWA.',
@@ -69,27 +92,6 @@ const PROJECTS = [
     images: [barangay01],
     // shows a "Soon to be deployed" badge; replace with `liveUrl` once it's live
     status: 'Soon to be deployed',
-  },
-  {
-    title: 'AttendTrack — IVVHOA Desktop App',
-    description:
-      'An Electron desktop application that tracks homeowners-association attendance, built for offline-first reliability during in-person meetings.',
-    stack: ['Electron', 'JavaScript', 'SQLite'],
-    // EDIT: screenshots cycle through automatically as a slideshow. Drop the
-    // image files into src/assets/attendtrack/, add an import for each one
-    // at the top of this file (see above), then list the imported variables
-    // here in slide order.
-    images: [
-      attendtrack01,
-      attendtrack02,
-      attendtrack03,
-      attendtrack04,
-      attendtrack05,
-      attendtrack06,
-      attendtrack07,
-      attendtrack08,
-    ],
-    codeUrl: 'https://github.com/LANCE194/IVVHOA-project',
   },
   {
     title: 'PC Builder Game',
