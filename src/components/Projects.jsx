@@ -40,6 +40,13 @@ import dinknest06 from '../assets/dinknest/06-contact.jpg'
 import barangay01 from '../assets/barangay/01-cover.jpg'
 import stockpilot01 from '../assets/stockpilot/01-cover.jpg'
 import clinicflow01 from '../assets/clinicflow/01-cover.jpg'
+import hulmara01 from '../assets/hulmara/01-cover.jpg'
+import hulmara02 from '../assets/hulmara/02-welcome-about.jpg'
+import hulmara03 from '../assets/hulmara/03-login.jpg'
+import hulmara04 from '../assets/hulmara/04-signup.jpg'
+import hulmara05 from '../assets/hulmara/05-home.jpg'
+import hulmara06 from '../assets/hulmara/06-video-editor.jpg'
+import hulmara07 from '../assets/hulmara/07-image-editor.jpg'
 
 // EDIT: replace this list with your real projects — title, description, stack, and links.
 // Any project with an `images` array gets a slideshow thumbnail plus a "View" button
@@ -120,6 +127,15 @@ const PROJECTS = [
     stack: ['Python', 'Django', 'Django REST Framework', 'Celery'],
     images: [clinicflow01],
     status: 'On going project',
+  },
+  {
+    title: 'HULMARA — AI Video and Image Studio',
+    description:
+      'A planned desktop app that brings video and image editing into one place, with AI tools that suggest cuts, captions and layouts for the user to approve. Made for creators and small businesses, with manual editing available without an account and projects kept in clearly named folders on the drive they choose.',
+    stack: ['Electron', 'React', 'TypeScript', 'MariaDB', 'FFmpeg', 'Claude API'],
+    // designed cover first, then sample screens from the proposal (not real screenshots yet)
+    images: [hulmara01, hulmara02, hulmara03, hulmara04, hulmara05, hulmara06, hulmara07],
+    status: 'In planning',
   },
 ]
 
